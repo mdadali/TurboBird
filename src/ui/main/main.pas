@@ -592,6 +592,9 @@ type
     //ExternalTable
     procedure CloneTableAsExternal(const ATableName: string; ADBIndex: Integer);
 
+
+    function ExecuteSQL(ADBIndex: integer; const ASQL: string): Boolean;
+
     property CurrentHistoryFile: string read FCurrentHistoryFile;
   end;
 
@@ -4411,16 +4414,6 @@ begin
   end;
 end;
 
-{procedure TfmMain.CreateNewTableTrigger(DBIndex: Integer; ATableName: string);
-var
-  TableNames: string;
-  Count: Integer;
-begin
-  TableNames := dmSysTables.GetDBObjectNames(DBIndex, otTables, Count);
-  fmCreateTableTrigger.cbTables.Items.CommaText := TableNames;
-  CreateNewTrigger(DBIndex, ATableName);
-end;}
-
 procedure TfmMain.CreateNewDBTrigger(DBIndex: Integer);
 var
   QWindow: TfmQueryWindow;
@@ -8094,42 +8087,76 @@ begin
   frmUDFInfo.Show;
 end;
 
+{
+
+procedure TfmPrimaryKey.bbDropClick(Sender: TObject);
+var
+  PKConstraintName: string;
+  PKIndexName: string;
+  Script: string;
+begin
+  if sgPrimaryKey.RowCount <= 1 then
+    Exit;
+
+  if not MsgConfirm(
+       'Are you sure you want to drop the Primary Key from ' + FTableName + '?',
+       mkWarning) then
+    Exit;
+
+  PKIndexName := FExtractor.GetPrimaryKeyIndexName(FTableName, PKConstraintName);
+  if PKConstraintName = '' then
+  begin
+    MsgWarning('No Primary Key constraint found.');
+    Exit;
+  end;
+
+  Script := 'ALTER TABLE ' + MakeCaseSensitiveAuto(FTableName) +
+            ' DROP CONSTRAINT ' + MakeCaseSensitiveAuto(PKConstraintName) + ';';
+
+  if ExecuteSQL(Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillPrimaryKey;
+  end;
+end;
+}
+
 procedure TfmMain.lmDropTableClick(Sender: TObject);
 var
-  SelNode: TTreeNode;
+  SelNode, SelNodeParent: TTreeNode;
   QWindow: TfmQueryWindow;
   dbIndex: integer;
   CleanNodeText: string;
+  Script: string;
 begin
   SelNode:= tvMain.Selected;
+  SelNodeParent :=   SelNode.Parent;
+
   dbIndex := TPNodeInfos(SelNode.Data)^.dbIndex;
+
   CleanNodeText := GetClearNodeText(SelNode.Text);
-  if MessageDlg('Are you sure you want to delete ' + CleanNodeText + ' permanently', mtConfirmation,
-    [mbYes, mbNo], 0) = mrYes then
+  CleanNodeText :=  MakeCaseSensitiveAuto(CleanNodeText);
+
+  if not MsgConfirm(
+       'Are you sure you want to delete ' + CleanNodeText + ' permanently',
+       mkWarning) then
+    Exit;
+
+
+  Script := 'DROP TABLE ' + CleanNodeText + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
   begin
-    // Move selection to tables above so object is not in use when deleting it
-    SelNode.Collapse(true);
-    SelNode.Parent.Selected:=true;
-
-    if IsObjectNameCaseSensitive(CleanNodeText) and ( not IsObjectNameQuoted(CleanNodeText)) then
-      CleanNodeText := MakeObjectNameQuoted(CleanNodeText);
-
-    QWindow:= ShowQueryWindow(TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex, 'Drop Table#:' + IntToStr(dbIndex) + CleanNodeText);
-    QWindow.meQuery.Lines.Clear;
-    QWindow.meQuery.Lines.Add('DROP TABLE ' + CleanNodeText + ';');
-    QWindow.Show;
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
+
 end;
 
 { ============================================================
   lmRecalculateStatisticsClick: Setzt SET STATISTICS INDEX für
   alle Indizes der markierten DB.
-
-  Hinweis zur Struktur:
-    Pascal erlaubt kein try..except..finally in EINEM Block.
-    Deshalb sind zwei verschachtelte try-Blöcke nötig:
-      - äußerer try..finally → Cursor wird IMMER zurückgesetzt
-      - innerer try..except  → Fehler werden abgefangen
   ============================================================ }
 procedure TfmMain.lmRecalculateStatisticsClick(Sender: TObject);
 var
@@ -10794,6 +10821,61 @@ end;
         LineEnding +
         'This action refers to a specific table.');
       Result := False;
+    end;
+  end;
+
+
+  function TfmMain.ExecuteSQL(ADBIndex: integer; const ASQL: string): Boolean;
+  var
+    Tr: TIBTransaction;
+    ScriptEngine: TIBXScript;
+    Lines: TStringList;
+  begin
+    Result := False;
+
+    if not RegisteredDatabases[ADBIndex].IBDatabase.Connected then
+    begin
+      MsgError('Database is not connected.');
+      Exit;
+    end;
+
+    Tr := TIBTransaction.Create(nil);
+    ScriptEngine := TIBXScript.Create(nil);
+    Lines := TStringList.Create;
+    try
+      Tr.DefaultDatabase := RegisteredDatabases[ADBIndex].IBDatabase;
+      Tr.Params.Clear;
+      Tr.Params.Assign(RegisteredDatabases[ADBIndex].IBTransaction.Params);
+
+      ScriptEngine.Transaction := Tr;
+      ScriptEngine.Database    := RegisteredDatabases[ADBIndex].IBDatabase;
+
+      Lines.Text := ASQL;
+
+      try
+        if not Tr.InTransaction then
+          Tr.StartTransaction;
+
+        ScriptEngine.ExecSQLScript(Lines.Text);
+
+        if Tr.InTransaction then
+          Tr.Commit;
+
+        Result := True;
+      except
+        on E: Exception do
+        begin
+          if Tr.InTransaction then
+            Tr.Rollback;
+          MsgError('Error while executing SQL:' + sLineBreak + sLineBreak + E.Message);
+          Result := False;
+        end;
+      end;
+
+    finally
+      Lines.Free;
+      ScriptEngine.Free;
+      Tr.Free;
     end;
   end;
 
