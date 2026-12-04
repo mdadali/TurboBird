@@ -2989,45 +2989,64 @@ begin
 end;
 
 procedure TfmMain.lmDropDomainClick(Sender: TObject);
-var   DepStr, TmpQueryStr: string; dbIndex: integer;
-      Rec: TDatabaseRec;
+var
+  SelNode, SelNodeParent: TTreeNode;
+  DepStr, Script: string;
+  dbIndex: integer;
+  Rec: TDatabaseRec;
 begin
-  //dbIndex :=  TPNodeInfos(tvMain.Selected.Data)^.dbIndex;
-  dbIndex:= TPNodeInfos(tvMain.Selected.Parent.Parent.Data)^.dbIndex;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) or (SelNode.Parent.Parent = nil) then
+    Exit;
+
+  SelNodeParent := SelNode.Parent;
+  dbIndex := TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex;
   Rec := RegisteredDatabases[dbIndex];
-  DepStr := GetDomainDeps(Rec.IBDatabase, tvMain.Selected.Text);
-  if  DepStr = '' then
-  begin
-    TmpQueryStr := 'DROP Domain ' + tvMain.Selected.Text;
-    ShowCompleteQueryWindow(dbIndex, 'Drop Domain#' + IntToStr(dbIndex) + tvMain.Selected.Text, TmpQueryStr, nil);
-  end else
+
+  // Abhaengigkeiten pruefen
+  DepStr := GetDomainDeps(Rec.IBDatabase, SelNode.Text);
+  if DepStr <> '' then
   begin
     if MessageDlg(
      Format('The Domain "%s" has dependencies!' + sLineBreak + sLineBreak +
             '%s' + sLineBreak +
-            'Do you want to delete the Domain anyway?', [tvMain.Selected.Text, DepStr]),
-     mtWarning, [mbYes, mbCancel], 0) = mrYes then
-     begin
-       TmpQueryStr := 'DROP Domain ' + tvMain.Selected.Text;
-       ShowCompleteQueryWindow(dbIndex, 'Drop Domain#' + IntToStr(dbIndex) + tvMain.Selected.Text, TmpQueryStr, nil);
-     end;
+            'Do you want to delete the Domain anyway?', [SelNode.Text, DepStr]),
+     mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+  end;
+
+  if not MsgConfirm('Are you sure you want to drop the Domain: ' + SelNode.Text + '?', mkWarning) then
+    Exit;
+
+  Script := 'DROP Domain ' + MakeCaseSensitiveAuto(SelNode.Text) + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
 end;
 
 procedure TfmMain.lmDropFireBirdFunctionClick(Sender: TObject);
 var
-  DepStr, TmpQueryStr: string;
+  SelNode, SelNodeParent: TTreeNode;
+  DepStr, Script: string;
   dbIndex: integer;
   Rec: TDatabaseRec;
   Q: TIBQuery;
   IsNative: Boolean;
   FuncName: string;
 begin
-  // Get DB index from node hierarchy
-  dbIndex := TPNodeInfos(tvMain.Selected.Parent.Parent.Data)^.dbIndex;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) or (SelNode.Parent.Parent = nil) then
+    Exit;
+
+  SelNodeParent := SelNode.Parent;
+  dbIndex := TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex;
   Rec := RegisteredDatabases[dbIndex];
 
-  FuncName := UpperCase(Trim(tvMain.Selected.Text));
+  FuncName := UpperCase(Trim(SelNode.Text));
   IsNative := False;
 
   // Check if the function is really a native PSQL function (not UDR)
@@ -3054,75 +3073,107 @@ begin
 
   // Check dependencies
   DepStr := GetFBFunctionDeps(Rec.IBDatabase, FuncName, '');
-  if DepStr = '' then
-  begin
-    TmpQueryStr := 'DROP FUNCTION ' + FuncName;
-    ShowCompleteQueryWindow(dbIndex, 'Drop Function ' + FuncName, TmpQueryStr, nil);
-  end
-  else
+  if DepStr <> '' then
   begin
     if MessageDlg(
       Format('The Function "%s" has dependencies!' + sLineBreak + sLineBreak +
              '%s' + sLineBreak +
              'Do you want to delete the Function anyway?', [FuncName, DepStr]),
-      mtWarning, [mbYes, mbCancel], 0) = mrYes then
-    begin
-      TmpQueryStr := 'DROP FUNCTION ' + FuncName;
-      ShowCompleteQueryWindow(dbIndex, 'Drop Function#' + IntToStr(dbIndex) + ':' + FuncName, TmpQueryStr, nil);
-    end;
+      mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+  end;
+
+  if not MsgConfirm('Are you sure you want to drop the Function: ' + FuncName + '?', mkWarning) then
+    Exit;
+
+  Script := 'DROP FUNCTION ' + MakeCaseSensitiveAuto(FuncName) + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
 end;
 
 procedure TfmMain.lmDropGeneratorClick(Sender: TObject);
-var   DepStr, TmpQueryStr: string; dbIndex: integer;
-      Rec: TDatabaseRec;
+var
+  SelNode, SelNodeParent: TTreeNode;
+  DepStr, Script: string;
+  dbIndex: integer;
+  Rec: TDatabaseRec;
 begin
-  //dbIndex :=  TPNodeInfos(tvMain.Selected.Data)^.dbIndex;
-  dbIndex:= TPNodeInfos(tvMain.Selected.Parent.Parent.Data)^.dbIndex;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) or (SelNode.Parent.Parent = nil) then
+    Exit;
+
+  SelNodeParent := SelNode.Parent;
+  dbIndex := TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex;
   Rec := RegisteredDatabases[dbIndex];
-  DepStr := GetGeneratorDeps(Rec.IBDatabase, tvMain.Selected.Text);
-  if  DepStr = '' then
-  begin
-    TmpQueryStr := 'DROP Sequence ' + tvMain.Selected.Text;
-    ShowCompleteQueryWindow(dbIndex, 'Drop Sequence ' + tvMain.Selected.Text, TmpQueryStr, nil);
-  end else
+
+  // Abhaengigkeiten pruefen
+  DepStr := GetGeneratorDeps(Rec.IBDatabase, SelNode.Text);
+  if DepStr <> '' then
   begin
     if MessageDlg(
      Format('The Sequence "%s" has dependencies!' + sLineBreak + sLineBreak +
             '%s' + sLineBreak +
-            'Do you want to delete the Sequence anyway?', [tvMain.Selected.Text, DepStr]),
-     mtWarning, [mbYes, mbCancel], 0) = mrYes then
-     begin
-       TmpQueryStr := 'DROP Sequence ' + tvMain.Selected.Text;
-       ShowCompleteQueryWindow(dbIndex, 'Drop Sequence ' + tvMain.Selected.Text, TmpQueryStr, nil);
-     end;
+            'Do you want to delete the Sequence anyway?', [SelNode.Text, DepStr]),
+     mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+  end;
+
+  if not MsgConfirm('Are you sure you want to drop the Sequence: ' + SelNode.Text + '?', mkWarning) then
+    Exit;
+
+  Script := 'DROP Sequence ' + MakeCaseSensitiveAuto(SelNode.Text) + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
 end;
 
 procedure TfmMain.lmDropPackageClick(Sender: TObject);
-var   DepStr, TmpQueryStr: string; dbIndex: integer;
-      Rec: TDatabaseRec;
+var
+  SelNode, SelNodeParent: TTreeNode;
+  DepStr, Script: string;
+  dbIndex: integer;
+  Rec: TDatabaseRec;
 begin
-  //dbIndex :=  TPNodeInfos(tvMain.Selected.Data)^.dbIndex;
-  DepStr := '';
-  dbIndex:= TPNodeInfos(tvMain.Selected.Parent.Parent.Data)^.dbIndex;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) or (SelNode.Parent.Parent = nil) then
+    Exit;
+
+  SelNodeParent := SelNode.Parent;
+  dbIndex := TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex;
   Rec := RegisteredDatabases[dbIndex];
-  //DepStr := GetPackageDependencies(Rec.IBDatabase, tvMain.Selected.Text);
-  if  DepStr = '' then
-  begin
-    TmpQueryStr := 'DROP PACKAGE ' + tvMain.Selected.Text;
-    ShowCompleteQueryWindow(dbIndex, 'Drop Package#' + IntToStr(dbIndex) + ':' + tvMain.Selected.Text, TmpQueryStr, nil);
-  end else
+
+  DepStr := '';
+  //DepStr := GetPackageDependencies(Rec.IBDatabase, SelNode.Text);
+
+  if DepStr <> '' then
   begin
     if MessageDlg(
      Format('The package "%s" has dependencies!' + sLineBreak + sLineBreak +
             '%s' + sLineBreak +
-            'Do you want to delete the package anyway?', [tvMain.Selected.Text, DepStr]),
-     mtWarning, [mbYes, mbCancel], 0) = mrYes then
-     begin
-       TmpQueryStr := 'DROP PACKAGE ' + tvMain.Selected.Text;
-       ShowCompleteQueryWindow(dbIndex, 'Drop Package#' + IntToStr(dbIndex) + ':' +  tvMain.Selected.Text, TmpQueryStr, nil);
-     end;
+            'Do you want to delete the package anyway?', [SelNode.Text, DepStr]),
+     mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+  end;
+
+  if not MsgConfirm('Are you sure you want to drop the Package: ' + SelNode.Text + '?', mkWarning) then
+    Exit;
+
+  Script := 'DROP PACKAGE ' + MakeCaseSensitiveAuto(SelNode.Text) + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
 end;
 
@@ -3133,35 +3184,49 @@ end;
 
 procedure TfmMain.lmDropRoleClick(Sender: TObject);
 var
-  SelNode: TTreeNode;
-  QWindow: TfmQueryWindow;
+  SelNode, SelNodeParent: TTreeNode;
   dbIndex: integer;
+  Script: string;
 begin
-  SelNode:= tvMain.Selected;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
+
+  SelNodeParent := SelNode.Parent;
   dbIndex := TPNodeInfos(SelNode.Parent.Data)^.dbIndex;
-  if (SelNode <> nil) and (SelNode.Parent <> nil) then
+
+  if not MsgConfirm('Are you sure you want to drop the Role: ' + SelNode.Text + '?', mkWarning) then
+    Exit;
+
+  Script := 'DROP ROLE ' + MakeCaseSensitiveAuto(SelNode.Text) + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
   begin
-    QWindow:= ShowQueryWindow(dbIndex, 'Drop Role#' + IntToStr(dbIndex));
-    QWindow.meQuery.Lines.Clear;
-    QWindow.meQuery.Lines.Add('DROP ROLE ' + SelNode.Text + ';');
-    QWindow.Show;
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
 end;
 
 procedure TfmMain.lmDropStoredProcedureClick(Sender: TObject);
 var
-  DepStr, TmpQueryStr: string;
+  SelNode, SelNodeParent: TTreeNode;
+  DepStr, Script: string;
   dbIndex: integer;
   Rec: TDatabaseRec;
   Q: TIBQuery;
   IsNative: Boolean;
   ProcName: string;
 begin
-  // Get DB index from node hierarchy
-  dbIndex := TPNodeInfos(tvMain.Selected.Parent.Parent.Data)^.dbIndex;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) or (SelNode.Parent.Parent = nil) then
+    Exit;
+
+  SelNodeParent := SelNode.Parent;
+  dbIndex := TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex;
   Rec := RegisteredDatabases[dbIndex];
 
-  ProcName := UpperCase(Trim(tvMain.Selected.Text));
+  ProcName := UpperCase(Trim(SelNode.Text));
   IsNative := False;
 
   // Check if the procedure is a native PSQL procedure
@@ -3188,91 +3253,132 @@ begin
 
   // Check dependencies
   DepStr := GetFBProcedureDeps(Rec.IBDatabase, ProcName, '');
-  if DepStr = '' then
-  begin
-    TmpQueryStr := 'DROP PROCEDURE ' + ProcName;
-    ShowCompleteQueryWindow(dbIndex, 'Drop Procedure ' + ProcName, TmpQueryStr, nil);
-  end
-  else
+  if DepStr <> '' then
   begin
     if MessageDlg(
       Format('The Procedure "%s" has dependencies!' + sLineBreak + sLineBreak +
              '%s' + sLineBreak +
              'Do you want to delete the Procedure anyway?', [ProcName, DepStr]),
-      mtWarning, [mbYes, mbCancel], 0) = mrYes then
-    begin
-      TmpQueryStr := 'DROP PROCEDURE ' + ProcName;
-      ShowCompleteQueryWindow(dbIndex, 'Drop Procedure ' + ProcName, TmpQueryStr, nil);
-    end;
+      mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+  end;
+
+  if not MsgConfirm('Are you sure you want to drop the Procedure: ' + ProcName + '?', mkWarning) then
+    Exit;
+
+  Script := 'DROP PROCEDURE ' + MakeCaseSensitiveAuto(ProcName) + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
 end;
 
 procedure TfmMain.lmDropTriggerClick(Sender: TObject);
-var   DepStr, TmpQueryStr: string; dbIndex: integer;
-      Rec: TDatabaseRec;
+var
+  SelNode, SelNodeParent: TTreeNode;
+  DepStr, Script: string;
+  dbIndex: integer;
+  Rec: TDatabaseRec;
+  TrigName: string;
 begin
-  TmpQueryStr := 'DROP Trigger ' + MakeCaseSensitiveAuto(tvMain.Selected.Text);
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
 
-  dbIndex :=  TPNodeInfos(tvMain.Selected.Data)^.dbIndex;
+  SelNodeParent := SelNode.Parent;
+  dbIndex := TPNodeInfos(SelNode.Data)^.dbIndex;
   Rec := RegisteredDatabases[dbIndex];
-  DepStr := GetTriggerDeps(Rec.IBDatabase, tvMain.Selected.Text);
-  if  DepStr = '' then
-  begin
-    ShowCompleteQueryWindow(dbIndex, 'Drop Trigger ' + StripTablePrefix(tvMain.Selected.Text), TmpQueryStr, nil);
-  end else
+
+  TrigName := StripTablePrefix(SelNode.Text);
+
+  // Abhaengigkeiten pruefen
+  DepStr := GetTriggerDeps(Rec.IBDatabase, SelNode.Text);
+  if DepStr <> '' then
   begin
     if MessageDlg(
      Format('The Trigger "%s" has dependencies!' + sLineBreak + sLineBreak +
             '%s' + sLineBreak +
-            'Do you want to delete the Trigger anyway?', [tvMain.Selected.Text, DepStr]),
-     mtWarning, [mbYes, mbCancel], 0) = mrYes then
-     begin
-       TmpQueryStr := 'DROP Trigger ' + tvMain.Selected.Text;
-       ShowCompleteQueryWindow(dbIndex, 'Drop Trigger ' + StripTablePrefix(tvMain.Selected.Text), TmpQueryStr, nil);
-     end;
+            'Do you want to delete the Trigger anyway?', [SelNode.Text, DepStr]),
+     mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+  end;
+
+  if not MsgConfirm('Are you sure you want to drop the Trigger: ' + TrigName + '?', mkWarning) then
+    Exit;
+
+  Script := 'DROP Trigger ' + MakeCaseSensitiveAuto(TrigName) + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
 end;
 
 procedure TfmMain.lmDropUDFFunctionClick(Sender: TObject);
-var   DepStr, TmpQueryStr: string; dbIndex: integer;
-      Rec: TDatabaseRec;
+var
+  SelNode, SelNodeParent: TTreeNode;
+  DepStr, Script: string;
+  dbIndex: integer;
+  Rec: TDatabaseRec;
 begin
-  //dbIndex :=  TPNodeInfos(tvMain.Selected.Data)^.dbIndex;
-  dbIndex:= TPNodeInfos(tvMain.Selected.Parent.Parent.Data)^.dbIndex;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) or (SelNode.Parent.Parent = nil) then
+    Exit;
+
+  SelNodeParent := SelNode.Parent;
+  dbIndex := TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex;
   Rec := RegisteredDatabases[dbIndex];
-  DepStr := GetUDFDeps(Rec.IBDatabase, tvMain.Selected.Text, '');
-  if  DepStr = '' then
-  begin
-    TmpQueryStr := 'DROP Function ' + tvMain.Selected.Text;
-    ShowCompleteQueryWindow(dbIndex, 'Drop Function ' + tvMain.Selected.Text, TmpQueryStr, nil);
-  end else
+
+  // Abhaengigkeiten pruefen
+  DepStr := GetUDFDeps(Rec.IBDatabase, SelNode.Text, '');
+  if DepStr <> '' then
   begin
     if MessageDlg(
      Format('The Function "%s" has dependencies!' + sLineBreak + sLineBreak +
             '%s' + sLineBreak +
-            'Do you want to delete the Function anyway?', [tvMain.Selected.Text, DepStr]),
-     mtWarning, [mbYes, mbCancel], 0) = mrYes then
-     begin
-       TmpQueryStr := 'DROP EXTERNAL Function ' + tvMain.Selected.Text;
-       ShowCompleteQueryWindow(dbIndex, 'Drop Function ' + tvMain.Selected.Text, TmpQueryStr, nil);
-     end;
+            'Do you want to delete the Function anyway?', [SelNode.Text, DepStr]),
+     mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+  end;
+
+  if not MsgConfirm('Are you sure you want to drop the Function: ' + SelNode.Text + '?', mkWarning) then
+    Exit;
+
+  // Legacy (externe) UDF: DROP EXTERNAL FUNCTION ist die korrekte Anweisung
+  Script := 'DROP EXTERNAL Function ' + MakeCaseSensitiveAuto(SelNode.Text) + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
 end;
 
 procedure TfmMain.lmDropUDRFunctionClick(Sender: TObject);
 var
-  DepStr, TmpQueryStr: string;
+  SelNode, SelNodeParent: TTreeNode;
+  DepStr, Script: string;
   dbIndex: integer;
   Rec: TDatabaseRec;
   Q: TIBQuery;
   IsUDR: Boolean;
   FunctionName: string;
 begin
-  // Get database index (parent node)
-  dbIndex := TPNodeInfos(tvMain.Selected.Parent.Parent.Data)^.dbIndex;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) or (SelNode.Parent.Parent = nil) then
+    Exit;
+
+  SelNodeParent := SelNode.Parent;
+  dbIndex := TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex;
   Rec := RegisteredDatabases[dbIndex];
 
-  FunctionName := UpperCase(Trim(tvMain.Selected.Text));
+  FunctionName := UpperCase(Trim(SelNode.Text));
   IsUDR := False;
 
   // Check if the function is really a UDR function by inspecting RDB$ENGINE_NAME
@@ -3300,39 +3406,48 @@ begin
 
   // Check for dependencies before dropping
   DepStr := GetUDRFunctionDeps(Rec.IBDatabase, FunctionName, '');
-  if DepStr = '' then
-  begin
-    TmpQueryStr := 'DROP FUNCTION ' + FunctionName;
-    ShowCompleteQueryWindow(dbIndex, 'Drop Function#' + IntToStr(dbIndex) + ':' + FunctionName, TmpQueryStr, nil);
-  end
-  else
+  if DepStr <> '' then
   begin
     if MessageDlg(
       Format('The UDR function "%s" has dependencies!' + sLineBreak + sLineBreak +
              '%s' + sLineBreak +
              'Do you want to delete the function anyway?', [FunctionName, DepStr]),
-      mtWarning, [mbYes, mbCancel], 0) = mrYes then
-    begin
-      TmpQueryStr := 'DROP FUNCTION ' + FunctionName;
-      ShowCompleteQueryWindow(dbIndex, 'Drop Function#' + IntToStr(dbIndex) + ':' + FunctionName, TmpQueryStr, nil);
-    end;
+      mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+  end;
+
+  if not MsgConfirm('Are you sure you want to drop the function: ' + FunctionName + '?', mkWarning) then
+    Exit;
+
+  Script := 'DROP FUNCTION ' + MakeCaseSensitiveAuto(FunctionName) + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
 end;
 
 procedure TfmMain.lmDropUDRProcedureClick(Sender: TObject);
 var
-  DepStr, TmpQueryStr: string;
+  SelNode, SelNodeParent: TTreeNode;
+  DepStr, Script: string;
   dbIndex: integer;
   Rec: TDatabaseRec;
   Q: TIBQuery;
   IsUDR: Boolean;
   ProcName: string;
 begin
-  // Get database index (parent of parent node)
-  dbIndex := TPNodeInfos(tvMain.Selected.Parent.Parent.Data)^.dbIndex;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) or (SelNode.Parent.Parent = nil) then
+    Exit;
+
+  SelNodeParent := SelNode.Parent;
+  dbIndex := TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex;
   Rec := RegisteredDatabases[dbIndex];
 
-  ProcName := UpperCase(Trim(tvMain.Selected.Text));
+  ProcName := UpperCase(Trim(SelNode.Text));
   IsUDR := False;
 
   // Check if the procedure is really a UDR procedure by inspecting RDB$ENGINE_NAME
@@ -3360,74 +3475,107 @@ begin
 
   // Check for dependencies before dropping
   DepStr := GetUDRProcedureDeps(Rec.IBDatabase, ProcName, '');
-  if DepStr = '' then
-  begin
-    TmpQueryStr := 'DROP PROCEDURE ' + ProcName;
-    ShowCompleteQueryWindow(dbIndex, 'Drop Procedure ' + ProcName, TmpQueryStr, nil);
-  end
-  else
+  if DepStr <> '' then
   begin
     if MessageDlg(
       Format('The UDR procedure "%s" has dependencies!' + sLineBreak + sLineBreak +
              '%s' + sLineBreak +
              'Do you want to delete the procedure anyway?', [ProcName, DepStr]),
-      mtWarning, [mbYes, mbCancel], 0) = mrYes then
-    begin
-      TmpQueryStr := 'DROP PROCEDURE ' + ProcName;
-      ShowCompleteQueryWindow(dbIndex, 'Drop UDR-Procedure#' + IntToStr(dbIndex) + ':' + ProcName, TmpQueryStr, nil);
-    end;
+      mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+  end;
+
+  if not MsgConfirm('Are you sure you want to drop the procedure: ' + ProcName + '?', mkWarning) then
+    Exit;
+
+  Script := 'DROP PROCEDURE ' + MakeCaseSensitiveAuto(ProcName) + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
 end;
 
 procedure TfmMain.lmDropUserClick(Sender: TObject);
-var   DepStr, TmpQueryStr: string; dbIndex: integer;
-      Rec: TDatabaseRec;
+var
+  SelNode, SelNodeParent: TTreeNode;
+  DepStr, Script: string;
+  dbIndex: integer;
+  Rec: TDatabaseRec;
 begin
-  //dbIndex :=  TPNodeInfos(tvMain.Selected.Data)^.dbIndex;
-  dbIndex:= TPNodeInfos(tvMain.Selected.Parent.Parent.Data)^.dbIndex;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) or (SelNode.Parent.Parent = nil) then
+    Exit;
+
+  SelNodeParent := SelNode.Parent;
+  dbIndex := TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex;
   Rec := RegisteredDatabases[dbIndex];
-  DepStr := GetUserDeps(Rec.IBDatabase, tvMain.Selected.Text);
-  if  DepStr = '' then
-  begin
-    TmpQueryStr := 'DROP User ' + MakeCaseSensitiveAuto(tvMain.Selected.Text);
-    ShowCompleteQueryWindow(dbIndex, 'Drop User ' + MakeCaseSensitiveAuto(tvMain.Selected.Text), TmpQueryStr, nil);
-  end else
+
+  // Abhaengigkeiten pruefen
+  DepStr := GetUserDeps(Rec.IBDatabase, SelNode.Text);
+  if DepStr <> '' then
   begin
     if MessageDlg(
      Format('The User "%s" has dependencies!' + sLineBreak + sLineBreak +
             '%s' + sLineBreak +
-            'Do you want to delete the User anyway?', [tvMain.Selected.Text, DepStr]),
-     mtWarning, [mbYes, mbCancel], 0) = mrYes then
-     begin
-       TmpQueryStr := 'DROP User ' + MakeCaseSensitiveAuto(tvMain.Selected.Text);
-       ShowCompleteQueryWindow(dbIndex, 'Drop User#' + IntToStr(dbIndex) + ':' + MakeCaseSensitiveAuto(tvMain.Selected.Text), TmpQueryStr, nil);
-     end;
+            'Do you want to delete the User anyway?', [SelNode.Text, DepStr]),
+     mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+  end;
+
+  if not MsgConfirm('Are you sure you want to drop the User: ' + SelNode.Text + '?', mkWarning) then
+    Exit;
+
+  Script := 'DROP User ' + MakeCaseSensitiveAuto(SelNode.Text) + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
 end;
 
 
 procedure TfmMain.lmDropViewClick(Sender: TObject);
-var   DepStr, TmpQueryStr: string; dbIndex: integer;
-      Rec: TDatabaseRec;
+var
+  SelNode, SelNodeParent: TTreeNode;
+  DepStr, Script: string;
+  dbIndex: integer;
+  Rec: TDatabaseRec;
 begin
-  dbIndex :=  TPNodeInfos(tvMain.Selected.Data)^.dbIndex;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
+
+  SelNodeParent := SelNode.Parent;
+  dbIndex := TPNodeInfos(SelNode.Data)^.dbIndex;
   Rec := RegisteredDatabases[dbIndex];
-  DepStr := GetViewDeps(Rec.IBDatabase, tvMain.Selected.Text);
-  if  DepStr = '' then
-  begin
-    TmpQueryStr := 'DROP View ' + tvMain.Selected.Text;
-    ShowCompleteQueryWindow(dbIndex, 'Drop View#' + IntToStr(dbIndex) + ':' + tvMain.Selected.Text, TmpQueryStr, nil);
-  end else
+
+  // Abhaengigkeiten pruefen
+  DepStr := GetViewDeps(Rec.IBDatabase, SelNode.Text);
+  if DepStr <> '' then
   begin
     if MessageDlg(
      Format('The View "%s" has dependencies!' + sLineBreak + sLineBreak +
             '%s' + sLineBreak +
-            'Do you want to delete the View anyway?', [tvMain.Selected.Text, DepStr]),
-     mtWarning, [mbYes, mbCancel], 0) = mrYes then
-     begin
-       TmpQueryStr := 'DROP View ' + tvMain.Selected.Text;
-       ShowCompleteQueryWindow(dbIndex, 'Drop View#' + IntToStr(dbIndex) + ':' + tvMain.Selected.Text, TmpQueryStr, nil);
-     end;
+            'Do you want to delete the View anyway?', [SelNode.Text, DepStr]),
+     mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+  end;
+
+  if not MsgConfirm('Are you sure you want to drop the View: ' + SelNode.Text + '?', mkWarning) then
+    Exit;
+
+  Script := 'DROP View ' + MakeCaseSensitiveAuto(SelNode.Text) + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
 end;
 
@@ -4657,28 +4805,42 @@ end;
 
 (**********  Drop Exception ********)
 procedure TfmMain.lmDropExceptionClick(Sender: TObject);
-var   DepStr, TmpQueryStr: string; dbIndex: integer;
-      Rec: TDatabaseRec;
+var
+  SelNode, SelNodeParent: TTreeNode;
+  DepStr, Script: string;
+  dbIndex: integer;
+  Rec: TDatabaseRec;
 begin
-  //dbIndex :=  TPNodeInfos(tvMain.Selected.Data)^.dbIndex;
-  dbIndex:= TPNodeInfos(tvMain.Selected.Parent.Parent.Data)^.dbIndex;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) or (SelNode.Parent.Parent = nil) then
+    Exit;
+
+  SelNodeParent := SelNode.Parent;
+  dbIndex := TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex;
   Rec := RegisteredDatabases[dbIndex];
-  DepStr := GetExceptionDeps(Rec.IBDatabase, tvMain.Selected.Text);
-  if  DepStr = '' then
-  begin
-    TmpQueryStr := 'DROP Exception ' + tvMain.Selected.Text;
-    ShowCompleteQueryWindow(dbIndex, 'Drop Exception#' + IntToStr(dbIndex) + ':' + tvMain.Selected.Text, TmpQueryStr, nil);
-  end else
+
+  // Abhaengigkeiten pruefen
+  DepStr := GetExceptionDeps(Rec.IBDatabase, SelNode.Text);
+  if DepStr <> '' then
   begin
     if MessageDlg(
      Format('The Exception "%s" has dependencies!' + sLineBreak + sLineBreak +
             '%s' + sLineBreak +
-            'Do you want to delete the Exception anyway?', [tvMain.Selected.Text, DepStr]),
-     mtWarning, [mbYes, mbCancel], 0) = mrYes then
-     begin
-       TmpQueryStr := 'DROP Exception ' + tvMain.Selected.Text;
-       ShowCompleteQueryWindow(dbIndex, 'Drop Exception ' + tvMain.Selected.Text, TmpQueryStr, nil);
-     end;
+            'Do you want to delete the Exception anyway?', [SelNode.Text, DepStr]),
+     mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+      Exit;
+  end;
+
+  if not MsgConfirm('Are you sure you want to drop the Exception: ' + SelNode.Text + '?', mkWarning) then
+    Exit;
+
+  Script := 'DROP Exception ' + MakeCaseSensitiveAuto(SelNode.Text) + ';';
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
   end;
 end;
 
