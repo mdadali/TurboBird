@@ -7919,12 +7919,6 @@ inherited fmMain: TfmMain
       Caption = 'CSV Bulk Export...'
       OnClick = lmCSVBulkExporterClick
     end
-    object lmCloneToExternalTable: TMenuItem
-      Tag = -10
-      Caption = 'Clone to external Table...'
-      Visible = False
-      OnClick = lmCloneToExternalTableClick
-    end
     object lmSeparator: TMenuItem
       Tag = 1
       Caption = '-'

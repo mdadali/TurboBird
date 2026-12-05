@@ -78,7 +78,6 @@ uses
   //fmetaquerys,
 
   uExternalTable,
-  clone_table_to_external_table_dialog,
   u_csv_bulk_exporter,
   uCrossRDBMSMain,
 
@@ -152,7 +151,6 @@ type
     lmNewForm: TMenuItem;
     lmEditForm: TMenuItem;
     lmExecuteForm: TMenuItem;
-    lmCloneToExternalTable: TMenuItem;
     lmDropRole: TMenuItem;
     lmCloneDBRegistry: TMenuItem;
     lmCloneServer: TMenuItem;
@@ -341,7 +339,6 @@ type
     procedure lmCloneDBRegistryClick(Sender: TObject);
     procedure lmCloneServerClick(Sender: TObject);
     procedure lmCloneTableClick(Sender: TObject);
-    procedure lmCloneToExternalTableClick(Sender: TObject);
     procedure lmCompareClick(Sender: TObject);
     procedure lmCopyRolePermissionClick(Sender: TObject);
     procedure lmCopyUserPermissionClick(Sender: TObject);
@@ -592,10 +589,6 @@ type
 
     //UpdateChecker
     procedure DeleteOldVersionsOnStart;
-
-    //ExternalTable
-    procedure CloneTableAsExternal(const ATableName: string; ADBIndex: Integer);
-
 
     function ExecuteSQL(ADBIndex: integer; const ASQL: string): Boolean;
 
@@ -2339,158 +2332,6 @@ begin
       List.Free;
     end;
   end;
-end;
-
-procedure TfmMain.CloneTableAsExternal(const ATableName: string; ADBIndex: Integer);
-var
-  Items, Warnings: TStringList;
-  SQL: string;
-  i: Integer;
-  Extractor: TSimpleObjExtractor;
-  Line, FieldType, CleanType: string;
-  SpacePos: Integer;
-begin
- { // Verbindung prüfen und ggf. herstellen
-  try
-    if not RegisteredDatabases[ADBIndex].IBDatabase.Connected then
-      ConnectDBPrepared(
-        RegisteredDatabases[ADBIndex].IBDatabase,
-        RegisteredDatabases[ADBIndex].IBTransaction,
-        ADBIndex, RegisteredDatabases[ADBIndex].IBTransaction.Params);
-  except
-    on E: Exception do
-    begin
-      MessageDlg('Could not connect to database:' + sLineBreak + E.Message,
-                 mtError, [mbOK], 0);
-      Exit;
-    end;
-  end;
-
-  fmCloneToExternalTable := TfmCloneToExternalTable.Create(nil);
-  try
-    fmCloneToExternalTable.TableName := 'EXT_' + ATableName;
-
-    if fmCloneToExternalTable.ShowModal <> mrOK then
-      Exit;
-
-    Screen.Cursor := crSQLWait;
-    Application.ProcessMessages;
-
-    Items    := TStringList.Create;
-    Warnings := TStringList.Create;
-
-    Extractor := TSimpleObjExtractor.Create(ADBIndex);
-    try
-      Extractor.ExtractTableFieldsForExternalTable(ATableName, Items, AlwaysQuoteIdentifiers, ' ');
-
-      if Items.Count = 0 then
-      begin
-        MessageDlg('Could not retrieve table fields.', mtError, [mbOK], 0);
-        Exit;
-      end;
-
-      // Problemfelder aus Items entfernen (BLOB, ARRAY, COMPUTED BY, INT128, DECFLOAT)
-      for i := Items.Count - 1 downto 0 do
-      begin
-        Line := Items[i];
-
-        // Typ extrahieren (alles nach erstem Space)
-        SpacePos := Pos(' ', Line);
-        if SpacePos > 0 then
-          FieldType := Trim(Copy(Line, SpacePos + 1, MaxInt))
-        else
-          FieldType := '';
-
-        // Letztes Komma entfernen
-        if (Length(FieldType) > 0) and (FieldType[Length(FieldType)] = ',') then
-          FieldType := Copy(FieldType, 1, Length(FieldType) - 1);
-
-        CleanType := UpperCase(Trim(FieldType));
-        if Pos(' ', CleanType) > 0 then
-          CleanType := Copy(CleanType, 1, Pos(' ', CleanType) - 1);
-        if Pos('(', CleanType) > 0 then
-          CleanType := Copy(CleanType, 1, Pos('(', CleanType) - 1);
-
-        // Prüfen ob Problemfeld und entferne aus der Liste
-        if (CleanType = 'BLOB') or
-           (Pos('[', FieldType) > 0) or                          // ARRAY
-           (Pos('COMPUTED', UpperCase(FieldType)) > 0) or        // COMPUTED BY
-           (CleanType = 'INT128') or
-           (CleanType = 'DECFLOAT(16)') or
-           (CleanType = 'DECFLOAT(34)') then
-        begin
-          Warnings.Add('-- ' + Items[i]);
-          Items.Delete(i);
-        end;
-      end;
-
-      if Items.Count = 0 then
-      begin
-        MessageDlg('No valid fields for external table! All fields are BLOB, ARRAY or unsupported types.', mtError, [mbOK], 0);
-        Exit;
-      end;
-
-      // SQL generieren
-      SQL := 'CREATE TABLE ' + MakeCaseSensitiveAuto(fmCloneToExternalTable.TableName) +
-             ' EXTERNAL FILE ''' + fmCloneToExternalTable.ExternalFileName + ''' (' + sLineBreak;
-
-      for i := 0 to Items.Count - 1 do
-      begin
-        SQL := SQL + '  ' + Items[i] + sLineBreak;
-      end;
-
-      SQL := SQL + ');';
-
-      //Warnungen hinzufügen
-      if Warnings.Count > 0 then
-      begin
-        Warnings.Insert(0, '-- Unsupported Fields:');
-        Warnings.Add(sLineBreak);
-      end;
-
-      SQL := Warnings.Text +  SQL;
-
-      if Trim(SQL) <> '' then
-        ShowCompleteQueryWindow(ADBIndex, 'Clone ' + ATableName + '#' + IntToStr(ADBIndex), SQL);
-
-    finally
-      Extractor.Free;
-      Items.Free;
-      Warnings.Free;
-    end;
-  finally
-    fmCloneToExternalTable.Free;
-    Screen.Cursor := crDefault;
-  end;}
-end;
-
-// ============================================================================
-// Popup-Menü: Tabelle → Clone As External Table
-// ============================================================================
-procedure TfmMain.lmCloneToExternalTableClick(Sender: TObject);
-var
-  fmCloneToExternalTable: TfmCloneToExternalTable;
-  SelectedNode: TTreeNode;
-  NodeInfo: TPNodeInfos;
-  TableName: string;
-  DBIndex: Integer;
-begin
-  SelectedNode := tvMain.Selected;
-  if (SelectedNode = nil) or (SelectedNode.Data = nil) then
-    Exit;
-
-  NodeInfo := SelectedNode.Data;
-  TableName := SelectedNode.Text;
-  DBIndex := NodeInfo^.dbIndex;
-
-  try
-    fmCloneToExternalTable := TfmCloneToExternalTable.Create(Self);
-    fmCloneToExternalTable.Init(GetClearNodeText(TableName), DBIndex);
-    fmCloneToExternalTable.ShowModal;
-    //fmCloneToExternalTable.Free;
-  finally
-  end;
-  //CloneTableAsExternal(GetClearNodeText(TableName), DBIndex);
 end;
 
 { ============================================================
