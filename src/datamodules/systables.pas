@@ -724,7 +724,7 @@ begin
   // =========================================================
   // CREATE HEADER
   // =========================================================
-  List.Add('CREATE OR ALTER TRIGGER ' + ATriggerName);
+  List.Add('CREATE OR ALTER TRIGGER ' + MakeCaseSensitiveAuto(ATriggerName));
 
   // =========================================================
   // ACTIVE / INACTIVE

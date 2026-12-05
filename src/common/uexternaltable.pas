@@ -235,7 +235,7 @@ begin
       SL.Add('');
     end;
 
-    SL.Add('CREATE TABLE ' + FTableName + ' EXTERNAL FILE ''' +
+    SL.Add('CREATE TABLE ' + MakeCaseSensitiveAuto(FTableName) + ' EXTERNAL FILE ''' +
            FExternalFileName + ''' (');
 
     HasFields := False;
@@ -247,9 +247,9 @@ begin
       HasFields := True;
 
       if i < High(FFields) then
-        SL.Add('  ' + FFields[i].FieldName + ' ' + FFields[i].FieldType + ',')
+        SL.Add('  ' + MakeCaseSensitiveAuto(FFields[i].FieldName) + ' ' + FFields[i].FieldType + ',')
       else
-        SL.Add('  ' + FFields[i].FieldName + ' ' + FFields[i].FieldType);
+        SL.Add('  ' + MakeCaseSensitiveAuto(FFields[i].FieldName) + ' ' + FFields[i].FieldType);
     end;
 
     // Prüfen ob letzte Zeile ein Komma hat (falls letztes Feld Problemfeld war)
@@ -293,13 +293,13 @@ begin
       begin
         if FieldList <> '' then
           FieldList := FieldList + ', ';
-        FieldList := FieldList + FFields[i].FieldName;
+        FieldList := FieldList + MakeCaseSensitiveAuto(FFields[i].FieldName);
       end;
     end;
 
-    SL.Add('INSERT INTO ' + FTableName + ' (' + FieldList + ')');
+    SL.Add('INSERT INTO ' + MakeCaseSensitiveAuto(FTableName) + ' (' + FieldList + ')');
     SL.Add('SELECT ' + FieldList);
-    SL.Add('FROM ' + SourceTable + ';');
+    SL.Add('FROM ' + MakeCaseSensitiveAuto(SourceTable) + ';');
     Result := SL.Text;
   finally
     SL.Free;

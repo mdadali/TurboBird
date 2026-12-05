@@ -2691,7 +2691,7 @@ begin
 
     if chkBoxCreateView.Checked then
     begin
-      CreateViewStr := 'CREATE OR ALTER VIEW ' +  edtViewName.Text + ' AS ';
+      CreateViewStr := 'CREATE OR ALTER VIEW ' + MakeCaseSensitiveAuto(edtViewName.Text) + ' AS ';
       SynSQL.Lines.Insert(0,  CreateViewStr);
     end;
 

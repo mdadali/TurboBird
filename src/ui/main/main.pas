@@ -355,6 +355,10 @@ type
     procedure lmDropGeneratorClick(Sender: TObject);
     procedure lmDropPackageClick(Sender: TObject);
     procedure lmDropPackageProcedureClick(Sender: TObject);
+    procedure lmDropPackageFunctionClick(Sender: TObject);
+    procedure lmDropPackageUDRFunctionClick(Sender: TObject);
+    procedure lmDropPackageUDRProcedureClick(Sender: TObject);
+    procedure DropSelectedPackageMember;
     procedure lmDropRoleClick(Sender: TObject);
     procedure lmDropStoredProcedureClick(Sender: TObject);
     procedure lmDropTriggerClick(Sender: TObject);
@@ -394,11 +398,11 @@ type
 
     procedure lmCreateTriggerClick(Sender: TObject);
     //procedure CreateNewTableTrigger(DBIndex: Integer; ATableName: string);
-    procedure CreateNewDBTrigger(DBIndex: Integer);
-    procedure CreateNewDDLTrigger(DBIndex: Integer);
-    procedure CreateNewUDRTableTrigger(DBIndex: Integer);
-    procedure CreateNewUDRDBTrigger(DBIndex: Integer);
-    procedure CreateNewUDRDDLTrigger(DBIndex: Integer);
+    procedure CreateNewDBTrigger(DBIndex: Integer; ANode: TTreeNode);
+    procedure CreateNewDDLTrigger(DBIndex: Integer; ANode: TTreeNode);
+    procedure CreateNewUDRTableTrigger(DBIndex: Integer; ANode: TTreeNode);
+    procedure CreateNewUDRDBTrigger(DBIndex: Integer; ANode: TTreeNode);
+    procedure CreateNewUDRDDLTrigger(DBIndex: Integer; ANode: TTreeNode);
 
     procedure lmCreateViewClick(Sender: TObject);
     procedure lmDeactiveTrigClick(Sender: TObject);
@@ -500,7 +504,7 @@ type
     FActivated: Boolean;
     Function FindCustomForm(ATitle: string; AClass: TClass): TComponent;
     // Show new generator form
-    procedure InitNewGen(DatabaseIndex: Integer);
+    procedure InitNewGen(DatabaseIndex: Integer; ARefreshNode: TTreeNode = nil);
 
     procedure ReleaseRegisteredDatabase(dbIndex: Integer);
     procedure ReleaseRegisteredDatabases;
@@ -950,641 +954,633 @@ end;
 procedure TfmMain.ImNewFBFunctionClick(Sender: TObject);
 var
   SelNode: TTreeNode;
-  QWindow: TfmQueryWindow;
   dbIndex: integer;
+  Lines: TStringList;
+  Script: string;
 begin
-  SelNode:= tvMain.Selected;
-  if (SelNode <> nil) and (SelNode.Parent <> nil) then
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
+
+  dbIndex := TPNodeInfos(SelNode.Data)^.dbIndex;
+
+  Lines := TStringList.Create;
+  try
+      Lines.Add('/*');
+      Lines.Add('  Example Firebird SQL Functions');
+      Lines.Add('  These functions demonstrate basic usage of native Firebird SQL');
+      Lines.Add('  capabilities including numeric operations, string manipulation, ');
+      Lines.Add('  date/time handling, and null checking.');
+      Lines.Add('*/');
+      Lines.Add('');
+      Lines.Add('SET TERM ^ ;');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER FUNCTION double_int(val INTEGER)');
+      Lines.Add('RETURNS INTEGER');
+      Lines.Add('AS');
+      Lines.Add('BEGIN');
+      Lines.Add('  RETURN val * 2;');
+      Lines.Add('END^');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER FUNCTION halve_float(val FLOAT)');
+      Lines.Add('RETURNS FLOAT');
+      Lines.Add('AS');
+      Lines.Add('BEGIN');
+      Lines.Add('  RETURN val / 2;');
+      Lines.Add('END^');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER FUNCTION percent_of_decimal(val DECIMAL(10,2), percent DECIMAL(5,2))');
+      Lines.Add('RETURNS DECIMAL(10,2)');
+      Lines.Add('AS');
+      Lines.Add('BEGIN');
+      Lines.Add('  RETURN (val * percent) / 100;');
+      Lines.Add('END^');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER FUNCTION reverse_string(txt VARCHAR(100))');
+      Lines.Add('RETURNS VARCHAR(100)');
+      Lines.Add('AS');
+      Lines.Add('DECLARE VARIABLE i INT;');
+      Lines.Add('DECLARE VARIABLE res VARCHAR(100);');
+      Lines.Add('BEGIN');
+      Lines.Add('  res = '''';');
+      Lines.Add('  i = CHAR_LENGTH(txt);');
+      Lines.Add('  WHILE (i > 0) DO');
+      Lines.Add('  BEGIN');
+      Lines.Add('    res = res || SUBSTRING(txt FROM i FOR 1);');
+      Lines.Add('    i = i - 1;');
+      Lines.Add('  END');
+      Lines.Add('  RETURN res;');
+      Lines.Add('END^');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER FUNCTION is_null(val INTEGER)');
+      Lines.Add('RETURNS BOOLEAN');
+      Lines.Add('AS');
+      Lines.Add('BEGIN');
+      Lines.Add('  RETURN val IS NULL;');
+      Lines.Add('END^');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER FUNCTION add_days(date_val DATE, days INTEGER)');
+      Lines.Add('RETURNS DATE');
+      Lines.Add('AS');
+      Lines.Add('BEGIN');
+      Lines.Add('  RETURN date_val + days;');
+      Lines.Add('END^');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER FUNCTION time_from_timestamp(ts TIMESTAMP)');
+      Lines.Add('RETURNS TIME');
+      Lines.Add('AS');
+      Lines.Add('BEGIN');
+      Lines.Add('  RETURN CAST(ts AS TIME);');
+      Lines.Add('END^');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER FUNCTION to_uppercase(val CHAR(10))');
+      Lines.Add('RETURNS CHAR(10)');
+      Lines.Add('AS');
+      Lines.Add('BEGIN');
+      Lines.Add('  RETURN UPPER(val);');
+      Lines.Add('END^');
+      Lines.Add('');
+      Lines.Add('SET TERM ; ^');
+
+    Script := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+
+  // Anwender kann Namen und Inhalt im Dialog anpassen
+  if not TfrmConfirmQuery.Execute('New Function#' + IntToStr(dbIndex), Script) then
+    Exit;
+
+  // lokal per IBXScript ausfuehren und den Knoten aktualisieren
+  if ExecuteSQL(dbIndex, Script) then
   begin
-    dbIndex := TPNodeInfos(SelNode.Data)^.dbIndex;
-    QWindow:= ShowQueryWindow(dbIndex, 'New Function#' + IntToStr(dbIndex));
-
-    QWindow.meQuery.Lines.Clear;
-    QWindow.meQuery.Lines.Add('/*');
-    QWindow.meQuery.Lines.Add('  Example Firebird SQL Functions');
-    QWindow.meQuery.Lines.Add('  These functions demonstrate basic usage of native Firebird SQL');
-    QWindow.meQuery.Lines.Add('  capabilities including numeric operations, string manipulation, ');
-    QWindow.meQuery.Lines.Add('  date/time handling, and null checking.');
-    QWindow.meQuery.Lines.Add('*/');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('SET TERM ^ ;');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER FUNCTION double_int(val INTEGER)');
-    QWindow.meQuery.Lines.Add('RETURNS INTEGER');
-    QWindow.meQuery.Lines.Add('AS');
-    QWindow.meQuery.Lines.Add('BEGIN');
-    QWindow.meQuery.Lines.Add('  RETURN val * 2;');
-    QWindow.meQuery.Lines.Add('END^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER FUNCTION halve_float(val FLOAT)');
-    QWindow.meQuery.Lines.Add('RETURNS FLOAT');
-    QWindow.meQuery.Lines.Add('AS');
-    QWindow.meQuery.Lines.Add('BEGIN');
-    QWindow.meQuery.Lines.Add('  RETURN val / 2;');
-    QWindow.meQuery.Lines.Add('END^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER FUNCTION percent_of_decimal(val DECIMAL(10,2), percent DECIMAL(5,2))');
-    QWindow.meQuery.Lines.Add('RETURNS DECIMAL(10,2)');
-    QWindow.meQuery.Lines.Add('AS');
-    QWindow.meQuery.Lines.Add('BEGIN');
-    QWindow.meQuery.Lines.Add('  RETURN (val * percent) / 100;');
-    QWindow.meQuery.Lines.Add('END^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER FUNCTION reverse_string(txt VARCHAR(100))');
-    QWindow.meQuery.Lines.Add('RETURNS VARCHAR(100)');
-    QWindow.meQuery.Lines.Add('AS');
-    QWindow.meQuery.Lines.Add('DECLARE VARIABLE i INT;');
-    QWindow.meQuery.Lines.Add('DECLARE VARIABLE res VARCHAR(100);');
-    QWindow.meQuery.Lines.Add('BEGIN');
-    QWindow.meQuery.Lines.Add('  res = '''';');
-    QWindow.meQuery.Lines.Add('  i = CHAR_LENGTH(txt);');
-    QWindow.meQuery.Lines.Add('  WHILE (i > 0) DO');
-    QWindow.meQuery.Lines.Add('  BEGIN');
-    QWindow.meQuery.Lines.Add('    res = res || SUBSTRING(txt FROM i FOR 1);');
-    QWindow.meQuery.Lines.Add('    i = i - 1;');
-    QWindow.meQuery.Lines.Add('  END');
-    QWindow.meQuery.Lines.Add('  RETURN res;');
-    QWindow.meQuery.Lines.Add('END^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER FUNCTION is_null(val INTEGER)');
-    QWindow.meQuery.Lines.Add('RETURNS BOOLEAN');
-    QWindow.meQuery.Lines.Add('AS');
-    QWindow.meQuery.Lines.Add('BEGIN');
-    QWindow.meQuery.Lines.Add('  RETURN val IS NULL;');
-    QWindow.meQuery.Lines.Add('END^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER FUNCTION add_days(date_val DATE, days INTEGER)');
-    QWindow.meQuery.Lines.Add('RETURNS DATE');
-    QWindow.meQuery.Lines.Add('AS');
-    QWindow.meQuery.Lines.Add('BEGIN');
-    QWindow.meQuery.Lines.Add('  RETURN date_val + days;');
-    QWindow.meQuery.Lines.Add('END^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER FUNCTION time_from_timestamp(ts TIMESTAMP)');
-    QWindow.meQuery.Lines.Add('RETURNS TIME');
-    QWindow.meQuery.Lines.Add('AS');
-    QWindow.meQuery.Lines.Add('BEGIN');
-    QWindow.meQuery.Lines.Add('  RETURN CAST(ts AS TIME);');
-    QWindow.meQuery.Lines.Add('END^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER FUNCTION to_uppercase(val CHAR(10))');
-    QWindow.meQuery.Lines.Add('RETURNS CHAR(10)');
-    QWindow.meQuery.Lines.Add('AS');
-    QWindow.meQuery.Lines.Add('BEGIN');
-    QWindow.meQuery.Lines.Add('  RETURN UPPER(val);');
-    QWindow.meQuery.Lines.Add('END^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('SET TERM ; ^');
-    QWindow.Show;
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNode);
+    SelNode.Expand(false);
   end;
 end;
 
 procedure TfmMain.ImCreateNewPackageClick(Sender: TObject);
 var
   SelNode: TTreeNode;
-  QWindow: TfmQueryWindow;
   dbIndex: integer;
+  Lines: TStringList;
+  Script: string;
 begin
-  SelNode:= tvMain.Selected;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
+
   dbIndex := TPNodeInfos(SelNode.Parent.Data)^.dbIndex;
-  if (SelNode <> nil) and (SelNode.Parent <> nil) then
+
+  // Demo-Package-DDL aufbauen (Inhalt unveraendert) und im Dialog anbieten,
+  // damit der Anwender den Package-Namen und den Inhalt anpassen kann.
+  Lines := TStringList.Create;
+  try
+    Lines.Add('/*');
+    Lines.Add('    Package DEMO_PACKAGE Header');
+    Lines.Add('');
+    Lines.Add('    This package includes:');
+    Lines.Add('    - Commented-out regex-based UDR routines (based on the REGEX package),');
+    Lines.Add('      since REGEX is not installed by default in Firebird.');
+    Lines.Add('      However, the package can be downloaded and installed from:');
+    Lines.Add('      https://github.com/shalamyansky/fb_regex');
+    Lines.Add('    - Regex-equivalent native (PSQL) functions and procedures in Firebird,');
+    Lines.Add('      as an alternative to using external UDRs');
+    Lines.Add('');
+    Lines.Add('    Regex UDRs are prefixed with regex_ and');
+    Lines.Add('    native routines are prefixed with native_');
+    Lines.Add('');
+    Lines.Add('    The purpose is to demonstrate the structure of Firebird packages.');
+    Lines.Add('*/');
+    Lines.Add('');
+    Lines.Add('SET TERM ^;');
+    Lines.Add('CREATE OR ALTER PACKAGE DEMO_PACKAGE');
+    Lines.Add('AS');
+    Lines.Add('BEGIN');
+    Lines.Add('procedure nativ_matches(');
+    Lines.Add('    text    varchar(8191) character set UTF8,');
+    Lines.Add('    pattern varchar(8191) character set UTF8');
+    Lines.Add(') returns (');
+    Lines.Add('    number  integer,');
+    Lines.Add('    groups  varchar(8191) character set UTF8');
+    Lines.Add(');');
+    Lines.Add('procedure nativ_groups(');
+    Lines.Add('    groups varchar(8191) character set UTF8');
+    Lines.Add(') returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    origin integer,');
+    Lines.Add('    finish integer');
+    Lines.Add(');');
+    Lines.Add('procedure nativ_find(');
+    Lines.Add('    text    varchar(8191) character set UTF8,');
+    Lines.Add('    pattern varchar(8191) character set UTF8,');
+    Lines.Add('    amount  integer,');
+    Lines.Add('    pass    integer');
+    Lines.Add(') returns (');
+    Lines.Add('    number  integer,');
+    Lines.Add('    match   varchar(8191) character set UTF8');
+    Lines.Add(');');
+    Lines.Add('function nativ_find_first(');
+    Lines.Add('    text    varchar(8191) character set UTF8,');
+    Lines.Add('    pattern varchar(8191) character set UTF8,');
+    Lines.Add('    pass    integer');
+    Lines.Add(') returns varchar(8191) character set UTF8;');
+    Lines.Add('function nativ_replace(');
+    Lines.Add('    text        varchar(8191) character set UTF8,');
+    Lines.Add('    pattern     varchar(8191) character set UTF8,');
+    Lines.Add('    replacement varchar(8191) character set UTF8,');
+    Lines.Add('    amount      integer,');
+    Lines.Add('    pass        integer');
+    Lines.Add(') returns varchar(8191) character set UTF8;');
+    Lines.Add('procedure nativ_split_words(');
+    Lines.Add('    text varchar(8191) character set UTF8');
+    Lines.Add(') returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    word   varchar(8191) character set UTF8');
+    Lines.Add(');');
+    Lines.Add('procedure nativ_split(');
+    Lines.Add('    text      varchar(8191) character set UTF8,');
+    Lines.Add('    separator varchar(8191) character set UTF8');
+    Lines.Add(') returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    part   varchar(8191) character set UTF8');
+    Lines.Add(');');
+    Lines.Add('/*');
+    Lines.Add('procedure regex_matches(');
+    Lines.Add('    text    varchar(8191) character set UTF8,');
+    Lines.Add('    pattern varchar(8191) character set UTF8');
+    Lines.Add(') returns (');
+    Lines.Add('    number  integer,');
+    Lines.Add('    groups  varchar(8191) character set UTF8');
+    Lines.Add(');');
+    Lines.Add('procedure regex_groups(');
+    Lines.Add('    groups varchar(8191) character set UTF8');
+    Lines.Add(') returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    origin integer,');
+    Lines.Add('    finish integer');
+    Lines.Add(');');
+    Lines.Add('procedure regex_find(');
+    Lines.Add('    text    varchar(8191) character set UTF8,');
+    Lines.Add('    pattern varchar(8191) character set UTF8,');
+    Lines.Add('    amount  integer,');
+    Lines.Add('    pass    integer');
+    Lines.Add(') returns (');
+    Lines.Add('    number  integer,');
+    Lines.Add('    match   varchar(8191) character set UTF8');
+    Lines.Add(');');
+    Lines.Add('function regex_find_first(');
+    Lines.Add('    text    varchar(8191) character set UTF8,');
+    Lines.Add('    pattern varchar(8191) character set UTF8,');
+    Lines.Add('    pass    integer');
+    Lines.Add(') returns varchar(8191) character set UTF8;');
+    Lines.Add('function regex_replace(');
+    Lines.Add('    text        varchar(8191) character set UTF8,');
+    Lines.Add('    pattern     varchar(8191) character set UTF8,');
+    Lines.Add('    replacement varchar(8191) character set UTF8,');
+    Lines.Add('    amount      integer,');
+    Lines.Add('    pass        integer');
+    Lines.Add(') returns varchar(8191) character set UTF8;');
+    Lines.Add('procedure regex_split_words(');
+    Lines.Add('    text varchar(8191) character set UTF8');
+    Lines.Add(') returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    word   varchar(8191) character set UTF8');
+    Lines.Add(');');
+    Lines.Add('procedure regex_split(');
+    Lines.Add('    text      varchar(8191) character set UTF8,');
+    Lines.Add('    separator varchar(8191) character set UTF8');
+    Lines.Add(') returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    part   varchar(8191) character set UTF8');
+    Lines.Add(');');
+    Lines.Add('*/');
+    Lines.Add('end^');
+    Lines.Add('');
+    Lines.Add('recreate package body demo_package');
+    Lines.Add('as');
+    Lines.Add('begin');
+    Lines.Add('procedure nativ_matches(');
+    Lines.Add('    text varchar(8191) character set UTF8,');
+    Lines.Add('    pattern varchar(8191) character set UTF8');
+    Lines.Add(')');
+    Lines.Add('returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    groups varchar(8191) character set UTF8');
+    Lines.Add(')');
+    Lines.Add('as');
+    Lines.Add('declare variable pos integer = 1;');
+    Lines.Add('declare variable idx integer;');
+    Lines.Add('declare variable found varchar(8191);');
+    Lines.Add('declare variable res varchar(8191) = '''';');
+    Lines.Add('declare variable count_matches integer = 0;');
+    Lines.Add('begin');
+    Lines.Add('  if (pattern is null or pattern = '''') then');
+    Lines.Add('  begin');
+    Lines.Add('    number = 0;');
+    Lines.Add('    groups = '''';');
+    Lines.Add('    suspend;');
+    Lines.Add('    exit;');
+    Lines.Add('  end');
+    Lines.Add('');
+    Lines.Add('  idx = position(pattern, text, pos);');
+    Lines.Add('  while (idx > 0) do');
+    Lines.Add('  begin');
+    Lines.Add('    count_matches = count_matches + 1;');
+    Lines.Add('    found = substring(text from idx for char_length(pattern));');
+    Lines.Add('    if (res = '''') then');
+    Lines.Add('      res = found;');
+    Lines.Add('    else');
+    Lines.Add('      res = res || '','' || found;');
+    Lines.Add('');
+    Lines.Add('    pos = idx + char_length(pattern);');
+    Lines.Add('    idx = position(pattern, text, pos);');
+    Lines.Add('  end');
+    Lines.Add('');
+    Lines.Add('  number = count_matches;');
+    Lines.Add('  groups = res;');
+    Lines.Add('  suspend;');
+    Lines.Add('end');
+    Lines.Add('procedure nativ_groups(');
+    Lines.Add('    groups varchar(8191) character set utf8');
+    Lines.Add(')');
+    Lines.Add('returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    origin integer,');
+    Lines.Add('    finish integer');
+    Lines.Add(')');
+    Lines.Add('as');
+    Lines.Add('declare variable pos integer = 1;');
+    Lines.Add('declare variable idx integer;');
+    Lines.Add('declare variable part varchar(8191);');
+    Lines.Add('declare variable len_part integer;');
+    Lines.Add('begin');
+    Lines.Add('  number = 0;');
+    Lines.Add('');
+    Lines.Add('  if (groups is null or groups = '''') then');
+    Lines.Add('  begin');
+    Lines.Add('    number = 0;');
+    Lines.Add('    origin = 0;');
+    Lines.Add('    finish = 0;');
+    Lines.Add('    suspend;');
+    Lines.Add('    exit;');
+    Lines.Add('  end');
+    Lines.Add('');
+    Lines.Add('  while (pos <= char_length(groups)) do');
+    Lines.Add('  begin');
+    Lines.Add('    idx = position('','' , groups, pos);');
+    Lines.Add('');
+    Lines.Add('    if (idx > 0) then');
+    Lines.Add('    begin');
+    Lines.Add('      part = substring(groups from pos for idx - pos);');
+    Lines.Add('      pos = idx + 1;');
+    Lines.Add('    end');
+    Lines.Add('    else');
+    Lines.Add('    begin');
+    Lines.Add('      part = substring(groups from pos);');
+    Lines.Add('      pos = char_length(groups) + 1;');
+    Lines.Add('    end');
+    Lines.Add('');
+    Lines.Add('    len_part = char_length(part);');
+    Lines.Add('    number = number + 1;');
+    Lines.Add('    origin = 0;');
+    Lines.Add('    finish = len_part - 1;');
+    Lines.Add('');
+    Lines.Add('    suspend;');
+    Lines.Add('  end');
+    Lines.Add('end');
+    Lines.Add('procedure nativ_find(');
+    Lines.Add('    text varchar(8191) character set UTF8,');
+    Lines.Add('    pattern varchar(8191) character set UTF8,');
+    Lines.Add('    amount integer,');
+    Lines.Add('    pass integer');
+    Lines.Add(')');
+    Lines.Add('returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    match varchar(8191) character set UTF8');
+    Lines.Add(')');
+    Lines.Add('as');
+    Lines.Add('declare variable pos integer = 1;');
+    Lines.Add('declare variable idx integer;');
+    Lines.Add('declare variable count_matches integer = 0;');
+    Lines.Add('declare variable output_count integer = 0;');
+    Lines.Add('begin');
+    Lines.Add('  if (pattern is null or pattern = '''' or amount <= 0) then');
+    Lines.Add('  begin');
+    Lines.Add('    number = 0;');
+    Lines.Add('    match = '''';');
+    Lines.Add('    suspend;');
+    Lines.Add('    exit;');
+    Lines.Add('  end');
+    Lines.Add('');
+    Lines.Add('  idx = position(pattern, text, pos);');
+    Lines.Add('  while (idx > 0) do');
+    Lines.Add('  begin');
+    Lines.Add('    count_matches = count_matches + 1;');
+    Lines.Add('');
+    Lines.Add('    if (count_matches >= pass and output_count < amount) then');
+    Lines.Add('    begin');
+    Lines.Add('      number = count_matches;');
+    Lines.Add('      match = substring(text from idx for char_length(pattern));');
+    Lines.Add('      output_count = output_count + 1;');
+    Lines.Add('      suspend;');
+    Lines.Add('    end');
+    Lines.Add('');
+    Lines.Add('    pos = idx + char_length(pattern);');
+    Lines.Add('    idx = position(pattern, text, pos);');
+    Lines.Add('');
+    Lines.Add('    if (output_count >= amount) then');
+    Lines.Add('      leave;');
+    Lines.Add('  end');
+    Lines.Add('end');
+    Lines.Add('function nativ_find_first(');
+    Lines.Add('    text varchar(8191) character set UTF8,');
+    Lines.Add('    pattern varchar(8191) character set UTF8,');
+    Lines.Add('    pass integer');
+    Lines.Add(') returns varchar(8191) character set UTF8');
+    Lines.Add('as');
+    Lines.Add('declare variable pos integer = 1;');
+    Lines.Add('declare variable idx integer;');
+    Lines.Add('declare variable count_matches integer = 0;');
+    Lines.Add('declare variable result varchar(8191);');
+    Lines.Add('begin');
+    Lines.Add('  if (pattern is null or pattern = '''' or pass < 1) then');
+    Lines.Add('    return null;');
+    Lines.Add('');
+    Lines.Add('  idx = position(pattern, text, pos);');
+    Lines.Add('  while (idx > 0) do');
+    Lines.Add('  begin');
+    Lines.Add('    count_matches = count_matches + 1;');
+    Lines.Add('    if (count_matches = pass) then');
+    Lines.Add('    begin');
+    Lines.Add('      result = substring(text from idx for char_length(pattern));');
+    Lines.Add('      return result;');
+    Lines.Add('    end');
+    Lines.Add('    pos = idx + char_length(pattern);');
+    Lines.Add('    idx = position(pattern, text, pos);');
+    Lines.Add('  end');
+    Lines.Add('');
+    Lines.Add('  return null;');
+    Lines.Add('end');
+    Lines.Add('function nativ_replace(');
+    Lines.Add('    text varchar(8191) character set utf8,');
+    Lines.Add('    pattern varchar(8191) character set utf8,');
+    Lines.Add('    replacement varchar(8191) character set utf8,');
+    Lines.Add('    amount integer,');
+    Lines.Add('    pass integer');
+    Lines.Add(') returns varchar(8191) character set utf8');
+    Lines.Add('as');
+    Lines.Add('declare variable pos integer = 1;');
+    Lines.Add('declare variable idx integer;');
+    Lines.Add('declare variable count_matches integer = 0;');
+    Lines.Add('declare variable result varchar(8191) = '''';');
+    Lines.Add('declare variable prev_pos integer = 1;');
+    Lines.Add('declare variable replaced integer = 0;');
+    Lines.Add('declare variable text_len integer;');
+    Lines.Add('declare variable pat_len integer;');
+    Lines.Add('begin');
+    Lines.Add('  if (pattern is null or pattern = '''' or amount = 0) then');
+    Lines.Add('    return text;');
+    Lines.Add('');
+    Lines.Add('  text_len = character_length(text);');
+    Lines.Add('  pat_len = character_length(pattern);');
+    Lines.Add('');
+    Lines.Add('  idx = position(pattern, text, pos);');
+    Lines.Add('');
+    Lines.Add('  while (idx > 0 and replaced < amount) do');
+    Lines.Add('  begin');
+    Lines.Add('    count_matches = count_matches + 1;');
+    Lines.Add('');
+    Lines.Add('    if (count_matches >= pass) then');
+    Lines.Add('    begin');
+    Lines.Add('      result = result || substring(text from prev_pos for idx - prev_pos);');
+    Lines.Add('      result = result || replacement;');
+    Lines.Add('      replaced = replaced + 1;');
+    Lines.Add('      prev_pos = idx + pat_len;');
+    Lines.Add('    end');
+    Lines.Add('');
+    Lines.Add('    pos = idx + pat_len;');
+    Lines.Add('    idx = position(pattern, text, pos);');
+    Lines.Add('  end');
+    Lines.Add('');
+    Lines.Add('  if (prev_pos <= text_len) then');
+    Lines.Add('    result = result || substring(text from prev_pos);');
+    Lines.Add('');
+    Lines.Add('  return result;');
+    Lines.Add('end');
+    Lines.Add('procedure nativ_split_words(');
+    Lines.Add('    text varchar(8191) character set utf8');
+    Lines.Add(')');
+    Lines.Add('returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    word varchar(8191) character set utf8');
+    Lines.Add(')');
+    Lines.Add('as');
+    Lines.Add('declare variable pos integer = 1;');
+    Lines.Add('declare variable start_pos integer;');
+    Lines.Add('declare variable end_pos integer;');
+    Lines.Add('declare variable len integer;');
+    Lines.Add('declare variable w varchar(8191);');
+    Lines.Add('begin');
+    Lines.Add('  number = 0;');
+    Lines.Add('  len = character_length(text);');
+    Lines.Add('');
+    Lines.Add('  while (pos <= len) do');
+    Lines.Add('  begin');
+    Lines.Add('    while (pos <= len and substring(text from pos for 1) = '' '') do');
+    Lines.Add('      pos = pos + 1;');
+    Lines.Add('');
+    Lines.Add('    if (pos > len) then');
+    Lines.Add('      exit;');
+    Lines.Add('');
+    Lines.Add('    start_pos = pos;');
+    Lines.Add('');
+    Lines.Add('    while (pos <= len and substring(text from pos for 1) <> '' '') do');
+    Lines.Add('      pos = pos + 1;');
+    Lines.Add('');
+    Lines.Add('    end_pos = pos - 1;');
+    Lines.Add('    number = number + 1;');
+    Lines.Add('    word = substring(text from start_pos for end_pos - start_pos + 1);');
+    Lines.Add('    suspend;');
+    Lines.Add('  end');
+    Lines.Add('end');
+    Lines.Add('procedure nativ_split(');
+    Lines.Add('    text varchar(8191) character set utf8,');
+    Lines.Add('    separator varchar(8191) character set utf8');
+    Lines.Add(')');
+    Lines.Add('returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    part varchar(8191) character set utf8');
+    Lines.Add(')');
+    Lines.Add('as');
+    Lines.Add('declare variable pos integer = 1;');
+    Lines.Add('declare variable start_pos integer = 1;');
+    Lines.Add('declare variable idx integer;');
+    Lines.Add('declare variable count_parts integer = 0;');
+    Lines.Add('declare variable sep_char char(1);');
+    Lines.Add('begin');
+    Lines.Add('  if (separator is null or character_length(separator) = 0) then');
+    Lines.Add('  begin');
+    Lines.Add('    number = 1;');
+    Lines.Add('    part = text;');
+    Lines.Add('    suspend;');
+    Lines.Add('    exit;');
+    Lines.Add('  end');
+    Lines.Add('');
+    Lines.Add('  sep_char = substring(separator from 1 for 1);');
+    Lines.Add('  idx = position(sep_char, text, start_pos);');
+    Lines.Add('');
+    Lines.Add('  while (true) do');
+    Lines.Add('  begin');
+    Lines.Add('    if (idx = 0) then');
+    Lines.Add('    begin');
+    Lines.Add('      count_parts = count_parts + 1;');
+    Lines.Add('      number = count_parts;');
+    Lines.Add('      part = substring(text from start_pos);');
+    Lines.Add('      suspend;');
+    Lines.Add('      exit;');
+    Lines.Add('    end');
+    Lines.Add('');
+    Lines.Add('    count_parts = count_parts + 1;');
+    Lines.Add('    number = count_parts;');
+    Lines.Add('    part = substring(text from start_pos for idx - start_pos);');
+    Lines.Add('    suspend;');
+    Lines.Add('');
+    Lines.Add('    start_pos = idx + 1;');
+    Lines.Add('    idx = position(sep_char, text, start_pos);');
+    Lines.Add('  end');
+    Lines.Add('end');
+    Lines.Add('/*');
+    Lines.Add('procedure regex_matches(');
+    Lines.Add('    text    varchar(8191) character set UTF8,');
+    Lines.Add('    pattern varchar(8191) character set UTF8');
+    Lines.Add(') returns (');
+    Lines.Add('    number  integer,');
+    Lines.Add('    groups  varchar(8191) character set UTF8');
+    Lines.Add(') external name');
+    Lines.Add('    ''fb_regex!matches''');
+    Lines.Add('engine');
+    Lines.Add('    udr;');
+    Lines.Add('procedure regex_groups(');
+    Lines.Add('    groups varchar(8191) character set UTF8');
+    Lines.Add(') returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    origin integer,');
+    Lines.Add('    finish integer');
+    Lines.Add(') external name');
+    Lines.Add('    ''fb_regex!groups''');
+    Lines.Add('engine');
+    Lines.Add('    udr;');
+    Lines.Add('procedure regex_find(');
+    Lines.Add('    text    varchar(8191) character set UTF8,');
+    Lines.Add('    pattern varchar(8191) character set UTF8,');
+    Lines.Add('    amount  integer,');
+    Lines.Add('    pass    integer');
+    Lines.Add(') returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    match  varchar(8191) character set UTF8');
+    Lines.Add(') external name');
+    Lines.Add('    ''fb_regex!find''');
+    Lines.Add('engine');
+    Lines.Add('    udr;');
+    Lines.Add('function regex_find_first(');
+    Lines.Add('    text    varchar(8191) character set UTF8,');
+    Lines.Add('    pattern varchar(8191) character set UTF8,');
+    Lines.Add('    pass    integer');
+    Lines.Add(') returns varchar(8191) character set UTF8');
+    Lines.Add('external name');
+    Lines.Add('    ''fb_regex!find_first''');
+    Lines.Add('engine');
+    Lines.Add('    udr;');
+    Lines.Add('function regex_replace(');
+    Lines.Add('    text        varchar(8191) character set UTF8,');
+    Lines.Add('    pattern     varchar(8191) character set UTF8,');
+    Lines.Add('    replacement varchar(8191) character set UTF8,');
+    Lines.Add('    amount      integer,');
+    Lines.Add('    pass        integer');
+    Lines.Add(') returns varchar(8191) character set UTF8');
+    Lines.Add('external name');
+    Lines.Add('    ''fb_regex!replace''');
+    Lines.Add('engine');
+    Lines.Add('    udr;');
+    Lines.Add('procedure regex_split_words(');
+    Lines.Add('    text varchar(8191) character set UTF8');
+    Lines.Add(') returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    word   varchar(8191) character set UTF8');
+    Lines.Add(') external name');
+    Lines.Add('    ''fb_regex!split_words''');
+    Lines.Add('engine');
+    Lines.Add('    udr;');
+    Lines.Add('procedure regex_split(');
+    Lines.Add('    text      varchar(8191) character set UTF8,');
+    Lines.Add('    separator varchar(8191) character set UTF8');
+    Lines.Add(') returns (');
+    Lines.Add('    number integer,');
+    Lines.Add('    part   varchar(8191) character set UTF8');
+    Lines.Add(') external name');
+    Lines.Add('    ''fb_regex!split''');
+    Lines.Add('engine');
+    Lines.Add('    udr;');
+    Lines.Add('*/');
+    Lines.Add('end^');
+    Lines.Add('SET TERM ;^');
+
+    Script := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+
+  if not TfrmConfirmQuery.Execute('Create Demo Package', Script) then
+    Exit;
+
+  // lokal per IBXScript ausfuehren und den Package-Knoten aktualisieren
+  if ExecuteSQL(dbIndex, Script) then
   begin
-    QWindow:= ShowQueryWindow(dbIndex, 'New Package#' + IntToStr(dbIndex));
-    QWindow.meQuery.Lines.Clear;
-    QWindow.meQuery.Lines.Add('/*');
-    QWindow.meQuery.Lines.Add('    Package DEMO_PACKAGE Header');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    This package includes:');
-    QWindow.meQuery.Lines.Add('    - Commented-out regex-based UDR routines (based on the REGEX package),');
-    QWindow.meQuery.Lines.Add('      since REGEX is not installed by default in Firebird.');
-    QWindow.meQuery.Lines.Add('      However, the package can be downloaded and installed from:');
-    QWindow.meQuery.Lines.Add('      https://github.com/shalamyansky/fb_regex');
-    QWindow.meQuery.Lines.Add('    - Regex-equivalent native (PSQL) functions and procedures in Firebird,');
-    QWindow.meQuery.Lines.Add('      as an alternative to using external UDRs');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    Regex UDRs are prefixed with regex_ and');
-    QWindow.meQuery.Lines.Add('    native routines are prefixed with native_');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    The purpose is to demonstrate the structure of Firebird packages.');
-    QWindow.meQuery.Lines.Add('*/');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('SET TERM ^;');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER PACKAGE DEMO_PACKAGE');
-    QWindow.meQuery.Lines.Add('AS');
-    QWindow.meQuery.Lines.Add('BEGIN');
-
-    QWindow.meQuery.Lines.Add('procedure nativ_matches(');
-    QWindow.meQuery.Lines.Add('    text    varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number  integer,');
-    QWindow.meQuery.Lines.Add('    groups  varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(');');
-
-    QWindow.meQuery.Lines.Add('procedure nativ_groups(');
-    QWindow.meQuery.Lines.Add('    groups varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    origin integer,');
-    QWindow.meQuery.Lines.Add('    finish integer');
-    QWindow.meQuery.Lines.Add(');');
-
-    QWindow.meQuery.Lines.Add('procedure nativ_find(');
-    QWindow.meQuery.Lines.Add('    text    varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    amount  integer,');
-    QWindow.meQuery.Lines.Add('    pass    integer');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number  integer,');
-    QWindow.meQuery.Lines.Add('    match   varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(');');
-
-    QWindow.meQuery.Lines.Add('function nativ_find_first(');
-    QWindow.meQuery.Lines.Add('    text    varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pass    integer');
-    QWindow.meQuery.Lines.Add(') returns varchar(8191) character set UTF8;');
-
-    QWindow.meQuery.Lines.Add('function nativ_replace(');
-    QWindow.meQuery.Lines.Add('    text        varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern     varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    replacement varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    amount      integer,');
-    QWindow.meQuery.Lines.Add('    pass        integer');
-    QWindow.meQuery.Lines.Add(') returns varchar(8191) character set UTF8;');
-
-    QWindow.meQuery.Lines.Add('procedure nativ_split_words(');
-    QWindow.meQuery.Lines.Add('    text varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    word   varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(');');
-
-    QWindow.meQuery.Lines.Add('procedure nativ_split(');
-    QWindow.meQuery.Lines.Add('    text      varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    separator varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    part   varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(');');
-
-    // --- regex_* UDRs disabled: fb_regex not installed by default ---
-    QWindow.meQuery.Lines.Add('/*');
-    QWindow.meQuery.Lines.Add('procedure regex_matches(');
-    QWindow.meQuery.Lines.Add('    text    varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number  integer,');
-    QWindow.meQuery.Lines.Add('    groups  varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(');');
-
-    QWindow.meQuery.Lines.Add('procedure regex_groups(');
-    QWindow.meQuery.Lines.Add('    groups varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    origin integer,');
-    QWindow.meQuery.Lines.Add('    finish integer');
-    QWindow.meQuery.Lines.Add(');');
-
-    QWindow.meQuery.Lines.Add('procedure regex_find(');
-    QWindow.meQuery.Lines.Add('    text    varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    amount  integer,');
-    QWindow.meQuery.Lines.Add('    pass    integer');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number  integer,');
-    QWindow.meQuery.Lines.Add('    match   varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(');');
-
-    QWindow.meQuery.Lines.Add('function regex_find_first(');
-    QWindow.meQuery.Lines.Add('    text    varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pass    integer');
-    QWindow.meQuery.Lines.Add(') returns varchar(8191) character set UTF8;');
-
-    QWindow.meQuery.Lines.Add('function regex_replace(');
-    QWindow.meQuery.Lines.Add('    text        varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern     varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    replacement varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    amount      integer,');
-    QWindow.meQuery.Lines.Add('    pass        integer');
-    QWindow.meQuery.Lines.Add(') returns varchar(8191) character set UTF8;');
-
-    QWindow.meQuery.Lines.Add('procedure regex_split_words(');
-    QWindow.meQuery.Lines.Add('    text varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    word   varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(');');
-
-    QWindow.meQuery.Lines.Add('procedure regex_split(');
-    QWindow.meQuery.Lines.Add('    text      varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    separator varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    part   varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(');');
-    QWindow.meQuery.Lines.Add('*/');
-
-    QWindow.meQuery.Lines.Add('end^');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('recreate package body demo_package');
-    QWindow.meQuery.Lines.Add('as');
-    QWindow.meQuery.Lines.Add('begin');
-
-    QWindow.meQuery.Lines.Add('procedure nativ_matches(');
-    QWindow.meQuery.Lines.Add('    text varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    groups varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('as');
-    QWindow.meQuery.Lines.Add('declare variable pos integer = 1;');
-    QWindow.meQuery.Lines.Add('declare variable idx integer;');
-    QWindow.meQuery.Lines.Add('declare variable found varchar(8191);');
-    QWindow.meQuery.Lines.Add('declare variable res varchar(8191) = '''';');
-    QWindow.meQuery.Lines.Add('declare variable count_matches integer = 0;');
-    QWindow.meQuery.Lines.Add('begin');
-    QWindow.meQuery.Lines.Add('  if (pattern is null or pattern = '''') then');
-    QWindow.meQuery.Lines.Add('  begin');
-    QWindow.meQuery.Lines.Add('    number = 0;');
-    QWindow.meQuery.Lines.Add('    groups = '''';');
-    QWindow.meQuery.Lines.Add('    suspend;');
-    QWindow.meQuery.Lines.Add('    exit;');
-    QWindow.meQuery.Lines.Add('  end');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  idx = position(pattern, text, pos);');
-    QWindow.meQuery.Lines.Add('  while (idx > 0) do');
-    QWindow.meQuery.Lines.Add('  begin');
-    QWindow.meQuery.Lines.Add('    count_matches = count_matches + 1;');
-    QWindow.meQuery.Lines.Add('    found = substring(text from idx for char_length(pattern));');
-    QWindow.meQuery.Lines.Add('    if (res = '''') then');
-    QWindow.meQuery.Lines.Add('      res = found;');
-    QWindow.meQuery.Lines.Add('    else');
-    QWindow.meQuery.Lines.Add('      res = res || '','' || found;');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    pos = idx + char_length(pattern);');
-    QWindow.meQuery.Lines.Add('    idx = position(pattern, text, pos);');
-    QWindow.meQuery.Lines.Add('  end');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  number = count_matches;');
-    QWindow.meQuery.Lines.Add('  groups = res;');
-    QWindow.meQuery.Lines.Add('  suspend;');
-    QWindow.meQuery.Lines.Add('end');
-
-    QWindow.meQuery.Lines.Add('procedure nativ_groups(');
-    QWindow.meQuery.Lines.Add('    groups varchar(8191) character set utf8');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    origin integer,');
-    QWindow.meQuery.Lines.Add('    finish integer');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('as');
-    QWindow.meQuery.Lines.Add('declare variable pos integer = 1;');
-    QWindow.meQuery.Lines.Add('declare variable idx integer;');
-    QWindow.meQuery.Lines.Add('declare variable part varchar(8191);');
-    QWindow.meQuery.Lines.Add('declare variable len_part integer;');
-    QWindow.meQuery.Lines.Add('begin');
-    QWindow.meQuery.Lines.Add('  number = 0;');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  if (groups is null or groups = '''') then');
-    QWindow.meQuery.Lines.Add('  begin');
-    QWindow.meQuery.Lines.Add('    number = 0;');
-    QWindow.meQuery.Lines.Add('    origin = 0;');
-    QWindow.meQuery.Lines.Add('    finish = 0;');
-    QWindow.meQuery.Lines.Add('    suspend;');
-    QWindow.meQuery.Lines.Add('    exit;');
-    QWindow.meQuery.Lines.Add('  end');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  while (pos <= char_length(groups)) do');
-    QWindow.meQuery.Lines.Add('  begin');
-    QWindow.meQuery.Lines.Add('    idx = position('','' , groups, pos);');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    if (idx > 0) then');
-    QWindow.meQuery.Lines.Add('    begin');
-    QWindow.meQuery.Lines.Add('      part = substring(groups from pos for idx - pos);');
-    QWindow.meQuery.Lines.Add('      pos = idx + 1;');
-    QWindow.meQuery.Lines.Add('    end');
-    QWindow.meQuery.Lines.Add('    else');
-    QWindow.meQuery.Lines.Add('    begin');
-    QWindow.meQuery.Lines.Add('      part = substring(groups from pos);');
-    QWindow.meQuery.Lines.Add('      pos = char_length(groups) + 1;');
-    QWindow.meQuery.Lines.Add('    end');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    len_part = char_length(part);');
-    QWindow.meQuery.Lines.Add('    number = number + 1;');
-    QWindow.meQuery.Lines.Add('    origin = 0;');
-    QWindow.meQuery.Lines.Add('    finish = len_part - 1;');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    suspend;');
-    QWindow.meQuery.Lines.Add('  end');
-    QWindow.meQuery.Lines.Add('end');
-
-    QWindow.meQuery.Lines.Add('procedure nativ_find(');
-    QWindow.meQuery.Lines.Add('    text varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    amount integer,');
-    QWindow.meQuery.Lines.Add('    pass integer');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    match varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('as');
-    QWindow.meQuery.Lines.Add('declare variable pos integer = 1;');
-    QWindow.meQuery.Lines.Add('declare variable idx integer;');
-    QWindow.meQuery.Lines.Add('declare variable count_matches integer = 0;');
-    QWindow.meQuery.Lines.Add('declare variable output_count integer = 0;');
-    QWindow.meQuery.Lines.Add('begin');
-    QWindow.meQuery.Lines.Add('  if (pattern is null or pattern = '''' or amount <= 0) then');
-    QWindow.meQuery.Lines.Add('  begin');
-    QWindow.meQuery.Lines.Add('    number = 0;');
-    QWindow.meQuery.Lines.Add('    match = '''';');
-    QWindow.meQuery.Lines.Add('    suspend;');
-    QWindow.meQuery.Lines.Add('    exit;');
-    QWindow.meQuery.Lines.Add('  end');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  idx = position(pattern, text, pos);');
-    QWindow.meQuery.Lines.Add('  while (idx > 0) do');
-    QWindow.meQuery.Lines.Add('  begin');
-    QWindow.meQuery.Lines.Add('    count_matches = count_matches + 1;');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    if (count_matches >= pass and output_count < amount) then');
-    QWindow.meQuery.Lines.Add('    begin');
-    QWindow.meQuery.Lines.Add('      number = count_matches;');
-    QWindow.meQuery.Lines.Add('      match = substring(text from idx for char_length(pattern));');
-    QWindow.meQuery.Lines.Add('      output_count = output_count + 1;');
-    QWindow.meQuery.Lines.Add('      suspend;');
-    QWindow.meQuery.Lines.Add('    end');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    pos = idx + char_length(pattern);');
-    QWindow.meQuery.Lines.Add('    idx = position(pattern, text, pos);');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    if (output_count >= amount) then');
-    QWindow.meQuery.Lines.Add('      leave;');
-    QWindow.meQuery.Lines.Add('  end');
-    QWindow.meQuery.Lines.Add('end');
-
-    QWindow.meQuery.Lines.Add('function nativ_find_first(');
-    QWindow.meQuery.Lines.Add('    text varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pass integer');
-    QWindow.meQuery.Lines.Add(') returns varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add('as');
-    QWindow.meQuery.Lines.Add('declare variable pos integer = 1;');
-    QWindow.meQuery.Lines.Add('declare variable idx integer;');
-    QWindow.meQuery.Lines.Add('declare variable count_matches integer = 0;');
-    QWindow.meQuery.Lines.Add('declare variable result varchar(8191);');
-    QWindow.meQuery.Lines.Add('begin');
-    QWindow.meQuery.Lines.Add('  if (pattern is null or pattern = '''' or pass < 1) then');
-    QWindow.meQuery.Lines.Add('    return null;');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  idx = position(pattern, text, pos);');
-    QWindow.meQuery.Lines.Add('  while (idx > 0) do');
-    QWindow.meQuery.Lines.Add('  begin');
-    QWindow.meQuery.Lines.Add('    count_matches = count_matches + 1;');
-    QWindow.meQuery.Lines.Add('    if (count_matches = pass) then');
-    QWindow.meQuery.Lines.Add('    begin');
-    QWindow.meQuery.Lines.Add('      result = substring(text from idx for char_length(pattern));');
-    QWindow.meQuery.Lines.Add('      return result;');
-    QWindow.meQuery.Lines.Add('    end');
-    QWindow.meQuery.Lines.Add('    pos = idx + char_length(pattern);');
-    QWindow.meQuery.Lines.Add('    idx = position(pattern, text, pos);');
-    QWindow.meQuery.Lines.Add('  end');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  return null;');
-    QWindow.meQuery.Lines.Add('end');
-
-    QWindow.meQuery.Lines.Add('function nativ_replace(');
-    QWindow.meQuery.Lines.Add('    text varchar(8191) character set utf8,');
-    QWindow.meQuery.Lines.Add('    pattern varchar(8191) character set utf8,');
-    QWindow.meQuery.Lines.Add('    replacement varchar(8191) character set utf8,');
-    QWindow.meQuery.Lines.Add('    amount integer,');
-    QWindow.meQuery.Lines.Add('    pass integer');
-    QWindow.meQuery.Lines.Add(') returns varchar(8191) character set utf8');
-    QWindow.meQuery.Lines.Add('as');
-    QWindow.meQuery.Lines.Add('declare variable pos integer = 1;');
-    QWindow.meQuery.Lines.Add('declare variable idx integer;');
-    QWindow.meQuery.Lines.Add('declare variable count_matches integer = 0;');
-    QWindow.meQuery.Lines.Add('declare variable result varchar(8191) = '''';');
-    QWindow.meQuery.Lines.Add('declare variable prev_pos integer = 1;');
-    QWindow.meQuery.Lines.Add('declare variable replaced integer = 0;');
-    QWindow.meQuery.Lines.Add('declare variable text_len integer;');
-    QWindow.meQuery.Lines.Add('declare variable pat_len integer;');
-    QWindow.meQuery.Lines.Add('begin');
-    QWindow.meQuery.Lines.Add('  if (pattern is null or pattern = '''' or amount = 0) then');
-    QWindow.meQuery.Lines.Add('    return text;');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  text_len = character_length(text);');
-    QWindow.meQuery.Lines.Add('  pat_len = character_length(pattern);');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  idx = position(pattern, text, pos);');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  while (idx > 0 and replaced < amount) do');
-    QWindow.meQuery.Lines.Add('  begin');
-    QWindow.meQuery.Lines.Add('    count_matches = count_matches + 1;');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    if (count_matches >= pass) then');
-    QWindow.meQuery.Lines.Add('    begin');
-    QWindow.meQuery.Lines.Add('      result = result || substring(text from prev_pos for idx - prev_pos);');
-    QWindow.meQuery.Lines.Add('      result = result || replacement;');
-    QWindow.meQuery.Lines.Add('      replaced = replaced + 1;');
-    QWindow.meQuery.Lines.Add('      prev_pos = idx + pat_len;');
-    QWindow.meQuery.Lines.Add('    end');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    pos = idx + pat_len;');
-    QWindow.meQuery.Lines.Add('    idx = position(pattern, text, pos);');
-    QWindow.meQuery.Lines.Add('  end');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  if (prev_pos <= text_len) then');
-    QWindow.meQuery.Lines.Add('    result = result || substring(text from prev_pos);');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  return result;');
-    QWindow.meQuery.Lines.Add('end');
-
-    QWindow.meQuery.Lines.Add('procedure nativ_split_words(');
-    QWindow.meQuery.Lines.Add('    text varchar(8191) character set utf8');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    word varchar(8191) character set utf8');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('as');
-    QWindow.meQuery.Lines.Add('declare variable pos integer = 1;');
-    QWindow.meQuery.Lines.Add('declare variable start_pos integer;');
-    QWindow.meQuery.Lines.Add('declare variable end_pos integer;');
-    QWindow.meQuery.Lines.Add('declare variable len integer;');
-    QWindow.meQuery.Lines.Add('declare variable w varchar(8191);');
-    QWindow.meQuery.Lines.Add('begin');
-    QWindow.meQuery.Lines.Add('  number = 0;');
-    QWindow.meQuery.Lines.Add('  len = character_length(text);');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  while (pos <= len) do');
-    QWindow.meQuery.Lines.Add('  begin');
-    QWindow.meQuery.Lines.Add('    while (pos <= len and substring(text from pos for 1) = '' '') do');
-    QWindow.meQuery.Lines.Add('      pos = pos + 1;');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    if (pos > len) then');
-    QWindow.meQuery.Lines.Add('      exit;');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    start_pos = pos;');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    while (pos <= len and substring(text from pos for 1) <> '' '') do');
-    QWindow.meQuery.Lines.Add('      pos = pos + 1;');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    end_pos = pos - 1;');
-    QWindow.meQuery.Lines.Add('    number = number + 1;');
-    QWindow.meQuery.Lines.Add('    word = substring(text from start_pos for end_pos - start_pos + 1);');
-    QWindow.meQuery.Lines.Add('    suspend;');
-    QWindow.meQuery.Lines.Add('  end');
-    QWindow.meQuery.Lines.Add('end');
-
-    QWindow.meQuery.Lines.Add('procedure nativ_split(');
-    QWindow.meQuery.Lines.Add('    text varchar(8191) character set utf8,');
-    QWindow.meQuery.Lines.Add('    separator varchar(8191) character set utf8');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    part varchar(8191) character set utf8');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('as');
-    QWindow.meQuery.Lines.Add('declare variable pos integer = 1;');
-    QWindow.meQuery.Lines.Add('declare variable start_pos integer = 1;');
-    QWindow.meQuery.Lines.Add('declare variable idx integer;');
-    QWindow.meQuery.Lines.Add('declare variable count_parts integer = 0;');
-    QWindow.meQuery.Lines.Add('declare variable sep_char char(1);');
-    QWindow.meQuery.Lines.Add('begin');
-    QWindow.meQuery.Lines.Add('  if (separator is null or character_length(separator) = 0) then');
-    QWindow.meQuery.Lines.Add('  begin');
-    QWindow.meQuery.Lines.Add('    number = 1;');
-    QWindow.meQuery.Lines.Add('    part = text;');
-    QWindow.meQuery.Lines.Add('    suspend;');
-    QWindow.meQuery.Lines.Add('    exit;');
-    QWindow.meQuery.Lines.Add('  end');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  sep_char = substring(separator from 1 for 1);');
-    QWindow.meQuery.Lines.Add('  idx = position(sep_char, text, start_pos);');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('  while (true) do');
-    QWindow.meQuery.Lines.Add('  begin');
-    QWindow.meQuery.Lines.Add('    if (idx = 0) then');
-    QWindow.meQuery.Lines.Add('    begin');
-    QWindow.meQuery.Lines.Add('      count_parts = count_parts + 1;');
-    QWindow.meQuery.Lines.Add('      number = count_parts;');
-    QWindow.meQuery.Lines.Add('      part = substring(text from start_pos);');
-    QWindow.meQuery.Lines.Add('      suspend;');
-    QWindow.meQuery.Lines.Add('      exit;');
-    QWindow.meQuery.Lines.Add('    end');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    count_parts = count_parts + 1;');
-    QWindow.meQuery.Lines.Add('    number = count_parts;');
-    QWindow.meQuery.Lines.Add('    part = substring(text from start_pos for idx - start_pos);');
-    QWindow.meQuery.Lines.Add('    suspend;');
-    QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('    start_pos = idx + 1;');
-    QWindow.meQuery.Lines.Add('    idx = position(sep_char, text, start_pos);');
-    QWindow.meQuery.Lines.Add('  end');
-    QWindow.meQuery.Lines.Add('end');
-
-    // --- regex_* UDR bodies disabled: fb_regex not installed by default ---
-    QWindow.meQuery.Lines.Add('/*');
-    QWindow.meQuery.Lines.Add('procedure regex_matches(');
-    QWindow.meQuery.Lines.Add('    text    varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number  integer,');
-    QWindow.meQuery.Lines.Add('    groups  varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') external name');
-    QWindow.meQuery.Lines.Add('    ''fb_regex!matches''');
-    QWindow.meQuery.Lines.Add('engine');
-    QWindow.meQuery.Lines.Add('    udr;');
-
-    QWindow.meQuery.Lines.Add('procedure regex_groups(');
-    QWindow.meQuery.Lines.Add('    groups varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    origin integer,');
-    QWindow.meQuery.Lines.Add('    finish integer');
-    QWindow.meQuery.Lines.Add(') external name');
-    QWindow.meQuery.Lines.Add('    ''fb_regex!groups''');
-    QWindow.meQuery.Lines.Add('engine');
-    QWindow.meQuery.Lines.Add('    udr;');
-
-    QWindow.meQuery.Lines.Add('procedure regex_find(');
-    QWindow.meQuery.Lines.Add('    text    varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    amount  integer,');
-    QWindow.meQuery.Lines.Add('    pass    integer');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    match  varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') external name');
-    QWindow.meQuery.Lines.Add('    ''fb_regex!find''');
-    QWindow.meQuery.Lines.Add('engine');
-    QWindow.meQuery.Lines.Add('    udr;');
-
-    QWindow.meQuery.Lines.Add('function regex_find_first(');
-    QWindow.meQuery.Lines.Add('    text    varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pass    integer');
-    QWindow.meQuery.Lines.Add(') returns varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add('external name');
-    QWindow.meQuery.Lines.Add('    ''fb_regex!find_first''');
-    QWindow.meQuery.Lines.Add('engine');
-    QWindow.meQuery.Lines.Add('    udr;');
-
-    QWindow.meQuery.Lines.Add('function regex_replace(');
-    QWindow.meQuery.Lines.Add('    text        varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern     varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    replacement varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    amount      integer,');
-    QWindow.meQuery.Lines.Add('    pass        integer');
-    QWindow.meQuery.Lines.Add(') returns varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add('external name');
-    QWindow.meQuery.Lines.Add('    ''fb_regex!replace''');
-    QWindow.meQuery.Lines.Add('engine');
-    QWindow.meQuery.Lines.Add('    udr;');
-
-    QWindow.meQuery.Lines.Add('procedure regex_split_words(');
-    QWindow.meQuery.Lines.Add('    text varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    word   varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') external name');
-    QWindow.meQuery.Lines.Add('    ''fb_regex!split_words''');
-    QWindow.meQuery.Lines.Add('engine');
-    QWindow.meQuery.Lines.Add('    udr;');
-
-    QWindow.meQuery.Lines.Add('procedure regex_split(');
-    QWindow.meQuery.Lines.Add('    text      varchar(8191) character set UTF8,');
-    QWindow.meQuery.Lines.Add('    separator varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') returns (');
-    QWindow.meQuery.Lines.Add('    number integer,');
-    QWindow.meQuery.Lines.Add('    part   varchar(8191) character set UTF8');
-    QWindow.meQuery.Lines.Add(') external name');
-    QWindow.meQuery.Lines.Add('    ''fb_regex!split''');
-    QWindow.meQuery.Lines.Add('engine');
-    QWindow.meQuery.Lines.Add('    udr;');
-    QWindow.meQuery.Lines.Add('*/');
-
-    QWindow.meQuery.Lines.Add('end^');
-
-    QWindow.meQuery.Lines.Add('SET TERM ;^');
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNode);
+    SelNode.Expand(false);
   end;
 end;
 
@@ -2435,7 +2431,7 @@ begin
       end;
 
       // SQL generieren
-      SQL := 'CREATE TABLE ' + fmCloneToExternalTable.TableName +
+      SQL := 'CREATE TABLE ' + MakeCaseSensitiveAuto(fmCloneToExternalTable.TableName) +
              ' EXTERNAL FILE ''' + fmCloneToExternalTable.ExternalFileName + ''' (' + sLineBreak;
 
       for i := 0 to Items.Count - 1 do
@@ -3102,6 +3098,8 @@ var
   DepStr, Script: string;
   dbIndex: integer;
   Rec: TDatabaseRec;
+  DepTriggers: TStringList;
+  i: Integer;
 begin
   SelNode := tvMain.Selected;
   if (SelNode = nil) or (SelNode.Parent = nil) or (SelNode.Parent.Parent = nil) then
@@ -3111,28 +3109,56 @@ begin
   dbIndex := TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex;
   Rec := RegisteredDatabases[dbIndex];
 
-  // Abhaengigkeiten pruefen
+  // Abhaengigkeiten ueber RDB$DEPENDENCIES ermitteln. Firebird laesst das
+  // DROP SEQUENCE sonst mit "there are N dependencies" scheitern.
   DepStr := GetGeneratorDeps(Rec.IBDatabase, SelNode.Text);
-  if DepStr <> '' then
-  begin
-    if MessageDlg(
-     Format('The Sequence "%s" has dependencies!' + sLineBreak + sLineBreak +
-            '%s' + sLineBreak +
-            'Do you want to delete the Sequence anyway?', [SelNode.Text, DepStr]),
-     mtWarning, [mbYes, mbCancel], 0) <> mrYes then
-      Exit;
-  end;
+  DepTriggers := GetGeneratorDepTriggerNames(Rec.IBDatabase, SelNode.Text);
+  try
+    if DepTriggers.Count > 0 then
+    begin
+      // Haeufigster Fall: der Auto-Increment-Trigger, den "New Sequence"
+      // selbst angelegt hat (gleicher Name wie die Sequenz, deshalb im Baum
+      // unter der Tabelle und nicht hier zu sehen).
+      if MessageDlg(
+       Format('The Sequence "%s" is used by the following object(s):' + sLineBreak + sLineBreak +
+              '%s' + sLineBreak + sLineBreak +
+              'Do you want to delete the Sequence and the %d dependent trigger(s)?',
+              [SelNode.Text, DepStr, DepTriggers.Count]),
+       mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+        Exit;
+    end
+    else if DepStr <> '' then
+    begin
+      // Andere Objekte (Prozeduren, Computed, Check-Constraints, ...):
+      // die muessen zuerst von Hand entfernt werden.
+      if MessageDlg(
+       Format('The Sequence "%s" is used by the following object(s):' + sLineBreak + sLineBreak +
+              '%s' + sLineBreak + sLineBreak +
+              'Firebird will refuse the DROP unless these are removed first.' + sLineBreak +
+              'Try to delete the Sequence anyway?',
+              [SelNode.Text, DepStr]),
+       mtWarning, [mbYes, mbCancel], 0) <> mrYes then
+        Exit;
+    end
+    else
+    begin
+      if not MsgConfirm('Are you sure you want to drop the Sequence: ' + SelNode.Text + '?', mkWarning) then
+        Exit;
+    end;
 
-  if not MsgConfirm('Are you sure you want to drop the Sequence: ' + SelNode.Text + '?', mkWarning) then
-    Exit;
+    Script := '';
+    for i := 0 to DepTriggers.Count - 1 do
+      Script := Script + 'DROP TRIGGER ' + MakeCaseSensitiveAuto(DepTriggers[i]) + ';' + sLineBreak;
+    Script := Script + 'DROP Sequence ' + MakeCaseSensitiveAuto(SelNode.Text) + ';';
 
-  Script := 'DROP Sequence ' + MakeCaseSensitiveAuto(SelNode.Text) + ';';
-
-  if ExecuteSQL(dbIndex, Script) then
-  begin
-    turbocommon.MetaDataChanged := True;
-    FillObjectRoot(SelNodeParent);
-    SelNodeParent.Expand(false);
+    if ExecuteSQL(dbIndex, Script) then
+    begin
+      turbocommon.MetaDataChanged := True;
+      FillObjectRoot(SelNodeParent);
+      SelNodeParent.Expand(false);
+    end;
+  finally
+    DepTriggers.Free;
   end;
 end;
 
@@ -3177,9 +3203,271 @@ begin
   end;
 end;
 
+{ ---------------------------------------------------------------------------
+  Entfernt ein Package-Member (Prozedur) aus dem Package-Quelltext.
+
+  Firebird kennt kein "DROP PROCEDURE <package>.<proc>". Eine einzelne
+  Package-Prozedur wird entfernt, indem Package-Header UND Package-Body
+  ohne diese Prozedur neu geschrieben werden.
+
+  ABody = False : entfernt die Deklaration aus dem Header (PROCEDURE-Zeile
+                  bis einschliesslich des abschliessenden ';').
+  ABody = True  : entfernt die Implementierung aus dem Body (PROCEDURE-/
+                  FUNCTION-Zeile bis zum zugehoerigen END; bei EXTERNAL/UDR
+                  ohne Block bis zum abschliessenden ';').
+
+  Wird das Member nicht gefunden, kommt der Quelltext unveraendert zurueck.
+  --------------------------------------------------------------------------- }
+function TBRemovePackageMember(const ASource, AMemberName: string; ABody: Boolean): string;
+var
+  lines: TStringList;
+  i, j, k, depth: Integer;
+  uName, line, uLine: string;
+  started, found: Boolean;
+
+  function IsIdentChar(c: Char): Boolean;
+  begin
+    Result := (c = '_')
+      or ((c >= 'A') and (c <= 'Z'))
+      or ((c >= 'a') and (c <= 'z'))
+      or ((c >= '0') and (c <= '9'));
+  end;
+
+  function CountWord(const ALine, AWord: string): Integer;
+  var
+    p, wl: Integer;
+    al: string;
+  begin
+    Result := 0;
+    al := UpperCase(ALine);
+    wl := Length(AWord);
+    p := 1;
+    while p <= Length(al) - wl + 1 do
+    begin
+      if Copy(al, p, wl) = AWord then
+        if ((p = 1) or (not IsIdentChar(al[p - 1]))) and
+           ((p + wl > Length(al)) or (not IsIdentChar(al[p + wl]))) then
+          Inc(Result);
+      Inc(p);
+    end;
+  end;
+
+begin
+  Result := ASource;
+  if (ASource = '') or (AMemberName = '') then
+    Exit;
+
+  lines := TStringList.Create;
+  try
+    lines.Text := ASource;
+    uName := UpperCase(Trim(AMemberName));
+    found := False;
+    i := 0;
+    while (i < lines.Count) and (not found) do
+    begin
+      line := Trim(lines[i]);
+      uLine := UpperCase(line);
+      // Zeichen direkt nach dem Namen pruefen ('(', ' ' oder Zeilenende).
+      // 'PROCEDURE ' = 10 Zeichen, 'FUNCTION ' = 9 Zeichen.
+      if Pos('PROCEDURE ' + uName, uLine) = 1 then
+        k := Length(uName) + 11
+      else if Pos('FUNCTION ' + uName, uLine) = 1 then
+        k := Length(uName) + 10
+      else
+        k := 0;
+      if (k > 0) and ((k > Length(uLine)) or (uLine[k] = '(') or (uLine[k] = ' ')) then
+        found := True;
+      if not found then
+        Inc(i);
+    end;
+
+    if not found then
+      Exit;
+
+    if not ABody then
+    begin
+      // Deklaration aus dem Header: bis zur Zeile mit dem abschliessenden ';',
+      // spaetestens bis zur naechsten Deklaration bzw. zum schliessenden END.
+      j := i;
+      while j < lines.Count do
+      begin
+        line := Trim(lines[j]);
+        if (line <> '') and (line[Length(line)] = ';') then
+          Break;
+        if (j > i) and ((Pos('PROCEDURE ', UpperCase(line)) = 1) or
+                        (Pos('FUNCTION ', UpperCase(line)) = 1) or
+                        (UpperCase(line) = 'END')) then
+        begin
+          Dec(j);
+          Break;
+        end;
+        Inc(j);
+      end;
+      if j >= lines.Count then
+        j := lines.Count - 1;
+      for k := j downto i do
+        lines.Delete(k);
+    end
+    else
+    begin
+      // Implementierung aus dem Body: bis zum passenden END (PSQL-Block)
+      // bzw. bis zum abschliessenden ';' (EXTERNAL/UDR ohne Block).
+      depth := 0;
+      started := False;
+      j := i;
+      while j < lines.Count do
+      begin
+        line := Trim(lines[j]);
+        if (CountWord(line, 'BEGIN') > 0) or (CountWord(line, 'CASE') > 0) then
+          started := True;
+        depth := depth + CountWord(line, 'BEGIN') + CountWord(line, 'CASE')
+                       - CountWord(line, 'END');
+        if started then
+        begin
+          if depth <= 0 then
+            Break;
+        end
+        else if (line <> '') and (line[Length(line)] = ';') then
+          Break;
+        Inc(j);
+      end;
+      if j >= lines.Count then
+        Exit;
+      for k := j downto i do
+        lines.Delete(k);
+    end;
+
+    Result := lines.Text;
+  finally
+    lines.Free;
+  end;
+end;
+
+{ Gemeinsamer Worker: entfernt das markierte Package-Member (Prozedur ODER
+  Funktion) lokal per IBXScript aus Package-Header und -Body. Wird von allen
+  vier lmDropPackage*Click-Handlern aufgerufen. }
+procedure TfmMain.DropSelectedPackageMember;
+var
+  SelNode, SelNodeParent, PackageNode: TTreeNode;
+  dbIndex: integer;
+  Rec: TDatabaseRec;
+  qry: TIBQuery;
+  PackageName, ProcName, HeaderSrc, BodySrc, NewHeader, NewBody, Script: string;
+begin
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) or (SelNode.Parent.Parent = nil) then
+    Exit;
+
+  SelNodeParent := SelNode.Parent;        // 'Package Procedures'-Root
+  PackageNode := SelNode.Parent.Parent;   // Package-Knoten
+
+  dbIndex := TPNodeInfos(PackageNode.Data)^.dbIndex;
+  Rec := RegisteredDatabases[dbIndex];
+
+  PackageName := GetClearNodeText(PackageNode.Text);
+  ProcName := SelNode.Text;
+
+  if not MsgConfirm('Are you sure you want to drop the Package-Procedure: ' +
+       PackageName + '.' + ProcName + '?', mkWarning) then
+    Exit;
+
+  // Package-Header- und Body-Quelltext lesen
+  HeaderSrc := '';
+  BodySrc := '';
+  qry := TIBQuery.Create(nil);
+  try
+    qry.DataBase := Rec.IBDatabase;
+    qry.SQL.Text :=
+      'SELECT RDB$PACKAGE_HEADER_SOURCE, RDB$PACKAGE_BODY_SOURCE FROM RDB$PACKAGES ' +
+      'WHERE RDB$PACKAGE_NAME = :PN';
+    if not Rec.IBDatabase.DefaultTransaction.InTransaction then
+      Rec.IBDatabase.DefaultTransaction.StartTransaction;
+    qry.ParamByName('PN').AsString := UpperCase(PackageName);
+    qry.Open;
+    if not qry.EOF then
+    begin
+      if not qry.Fields[0].IsNull then
+        HeaderSrc := qry.Fields[0].AsString;
+      if not qry.Fields[1].IsNull then
+        BodySrc := qry.Fields[1].AsString;
+    end;
+  finally
+    qry.Free;
+  end;
+
+  if Trim(HeaderSrc) = '' then
+  begin
+    MsgError('Package header not found for ' + PackageName + '.');
+    Exit;
+  end;
+
+  NewHeader := TBRemovePackageMember(HeaderSrc, ProcName, False);
+  if NewHeader = HeaderSrc then
+  begin
+    MsgError('Could not locate procedure ' + ProcName + ' in the package header. Aborted.');
+    Exit;
+  end;
+
+  NewBody := '';
+  if Trim(BodySrc) <> '' then
+  begin
+    NewBody := TBRemovePackageMember(BodySrc, ProcName, True);
+    if NewBody = BodySrc then
+    begin
+      MsgError('Could not locate procedure ' + ProcName + ' in the package body. Aborted.');
+      Exit;
+    end;
+  end;
+
+  // Header und Body ohne das Member neu schreiben.
+  // WICHTIG: 'DROP PACKAGE BODY ...;' muss VOR 'SET TERM ^;' stehen — danach
+  // gilt '^' als Statement-Terminator und das ';' beendet nichts mehr
+  // (sonst klebt das DROP am folgenden CREATE -> "Token unknown - CREATE").
+  Script := '';
+
+  if NewBody <> '' then
+    Script := Script +
+      'DROP PACKAGE BODY ' + MakeCaseSensitiveAuto(PackageName) + ';' + sLineBreak;
+
+  Script := Script + 'SET TERM ^;' + sLineBreak + sLineBreak;
+
+  Script := Script +
+    'CREATE OR ALTER PACKAGE ' + MakeCaseSensitiveAuto(PackageName) + ' AS' + sLineBreak +
+    NewHeader + sLineBreak + '^' + sLineBreak + sLineBreak;
+
+  if NewBody <> '' then
+    Script := Script +
+      'CREATE PACKAGE BODY ' + MakeCaseSensitiveAuto(PackageName) + ' AS' + sLineBreak +
+      NewBody + sLineBreak + '^' + sLineBreak + sLineBreak;
+
+  Script := Script + 'SET TERM ;^';
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNodeParent);
+    SelNodeParent.Expand(false);
+  end;
+end;
+
 procedure TfmMain.lmDropPackageProcedureClick(Sender: TObject);
 begin
+  DropSelectedPackageMember;
+end;
 
+procedure TfmMain.lmDropPackageFunctionClick(Sender: TObject);
+begin
+  DropSelectedPackageMember;
+end;
+
+procedure TfmMain.lmDropPackageUDRFunctionClick(Sender: TObject);
+begin
+  DropSelectedPackageMember;
+end;
+
+procedure TfmMain.lmDropPackageUDRProcedureClick(Sender: TObject);
+begin
+  DropSelectedPackageMember;
 end;
 
 procedure TfmMain.lmDropRoleClick(Sender: TObject);
@@ -4057,139 +4345,162 @@ begin
     AGenName:= SelNode.Text;
 
     ShowCompleteQueryWindow(dbIndex, 'getIncSQL#'  + IntToStr(dbIndex) + ':'  + AGenName,
-      'SELECT GEN_ID(' + AGenName + ', 1) FROM RDB$DATABASE;');
+      'SELECT GEN_ID(' + MakeCaseSensitiveAuto(AGenName) + ', 1) FROM RDB$DATABASE;');
   end;
 end;
 
 procedure TfmMain.lmNewUDRFunctionClick(Sender: TObject);
 var
   SelNode: TTreeNode;
-  QWindow: TfmQueryWindow;
   dbIndex: integer;
+  Lines: TStringList;
+  Script: string;
 begin
-  SelNode:= tvMain.Selected;
-  if (SelNode <> nil) and (SelNode.Parent <> nil) then
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
+
+  dbIndex := TPNodeInfos(SelNode.Parent.Data)^.dbIndex;
+
+  Lines := TStringList.Create;
+  try
+      Lines.Add('/*');
+      Lines.Add('  Firebird REGEX Package Functions');
+      Lines.Add('  These are UDR-based functions from fb_regex.dll');
+      Lines.Add('  for performing advanced regular expression operations.');
+      Lines.Add('*/');
+      Lines.Add('');
+      Lines.Add('SET TERM ^ ;');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER FUNCTION find_first(');
+      Lines.Add('    text    VARCHAR(8191) CHARACTER SET UTF8,');
+      Lines.Add('    pattern VARCHAR(8191) CHARACTER SET UTF8,');
+      Lines.Add('    pass    INTEGER');
+      Lines.Add(') RETURNS VARCHAR(8191) CHARACTER SET UTF8');
+      Lines.Add('EXTERNAL NAME ''fb_regex!find_first''');
+      Lines.Add('ENGINE UDR^');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER FUNCTION replace(');
+      Lines.Add('    text        VARCHAR(8191) CHARACTER SET UTF8,');
+      Lines.Add('    pattern     VARCHAR(8191) CHARACTER SET UTF8,');
+      Lines.Add('    replacement VARCHAR(8191) CHARACTER SET UTF8,');
+      Lines.Add('    amount      INTEGER,');
+      Lines.Add('    pass        INTEGER');
+      Lines.Add(') RETURNS VARCHAR(8191) CHARACTER SET UTF8');
+      Lines.Add('EXTERNAL NAME ''fb_regex!replace''');
+      Lines.Add('ENGINE UDR^');
+      Lines.Add('');
+      Lines.Add('SET TERM ; ^');
+
+    Script := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+
+  // Anwender kann Namen und Inhalt im Dialog anpassen
+  if not TfrmConfirmQuery.Execute('New UDR Function#' + IntToStr(dbIndex), Script) then
+    Exit;
+
+  // lokal per IBXScript ausfuehren und den Knoten aktualisieren
+  if ExecuteSQL(dbIndex, Script) then
   begin
-    dbIndex := TPNodeInfos(SelNode.Parent.Data)^.dbIndex;
-    QWindow:= ShowQueryWindow(dbIndex, 'New UDR Function#' + IntToStr(dbIndex));
-
-    QWindow.meQuery.Lines.Clear;
-    QWindow.meQuery.Lines.Add('/*');
-    QWindow.meQuery.Lines.Add('  Firebird REGEX Package Functions');
-    QWindow.meQuery.Lines.Add('  These are UDR-based functions from fb_regex.dll');
-    QWindow.meQuery.Lines.Add('  for performing advanced regular expression operations.');
-    QWindow.meQuery.Lines.Add('*/');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('SET TERM ^ ;');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER FUNCTION find_first(');
-    QWindow.meQuery.Lines.Add('    text    VARCHAR(8191) CHARACTER SET UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern VARCHAR(8191) CHARACTER SET UTF8,');
-    QWindow.meQuery.Lines.Add('    pass    INTEGER');
-    QWindow.meQuery.Lines.Add(') RETURNS VARCHAR(8191) CHARACTER SET UTF8');
-    QWindow.meQuery.Lines.Add('EXTERNAL NAME ''fb_regex!find_first''');
-    QWindow.meQuery.Lines.Add('ENGINE UDR^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER FUNCTION replace(');
-    QWindow.meQuery.Lines.Add('    text        VARCHAR(8191) CHARACTER SET UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern     VARCHAR(8191) CHARACTER SET UTF8,');
-    QWindow.meQuery.Lines.Add('    replacement VARCHAR(8191) CHARACTER SET UTF8,');
-    QWindow.meQuery.Lines.Add('    amount      INTEGER,');
-    QWindow.meQuery.Lines.Add('    pass        INTEGER');
-    QWindow.meQuery.Lines.Add(') RETURNS VARCHAR(8191) CHARACTER SET UTF8');
-    QWindow.meQuery.Lines.Add('EXTERNAL NAME ''fb_regex!replace''');
-    QWindow.meQuery.Lines.Add('ENGINE UDR^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('SET TERM ; ^');
-    QWindow.Show;
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNode);
+    SelNode.Expand(false);
   end;
 end;
 
 procedure TfmMain.lmNewUDRProcedureClick(Sender: TObject);
 var
   SelNode: TTreeNode;
-  QWindow: TfmQueryWindow;
   dbIndex: integer;
+  Lines: TStringList;
+  Script: string;
 begin
-  SelNode:= tvMain.Selected;
-  if (SelNode <> nil) and (SelNode.Parent <> nil) then
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
+
+  dbIndex := TPNodeInfos(SelNode.Parent.Data)^.dbIndex;
+
+  Lines := TStringList.Create;
+  try
+      Lines.Add('/*');
+      Lines.Add('  Firebird REGEX Package Procedures');
+      Lines.Add('  These are UDR-based procedures from fb_regex.dll');
+      Lines.Add('  for regex matching, finding, grouping, and splitting.');
+      Lines.Add('*/');
+      Lines.Add('');
+      Lines.Add('SET TERM ^ ;');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER PROCEDURE matches(');
+      Lines.Add('    text    VARCHAR(8191) CHARACTER SET UTF8,');
+      Lines.Add('    pattern VARCHAR(8191) CHARACTER SET UTF8');
+      Lines.Add(') RETURNS (');
+      Lines.Add('    number  INTEGER,');
+      Lines.Add('    groups  VARCHAR(8191) CHARACTER SET UTF8');
+      Lines.Add(')');
+      Lines.Add('EXTERNAL NAME ''fb_regex!matches''');
+      Lines.Add('ENGINE UDR^');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER PROCEDURE groups(');
+      Lines.Add('    groups VARCHAR(8191) CHARACTER SET UTF8');
+      Lines.Add(') RETURNS (');
+      Lines.Add('    number INTEGER,');
+      Lines.Add('    origin INTEGER,');
+      Lines.Add('    finish INTEGER');
+      Lines.Add(')');
+      Lines.Add('EXTERNAL NAME ''fb_regex!groups''');
+      Lines.Add('ENGINE UDR^');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER PROCEDURE find(');
+      Lines.Add('    text    VARCHAR(8191) CHARACTER SET UTF8,');
+      Lines.Add('    pattern VARCHAR(8191) CHARACTER SET UTF8,');
+      Lines.Add('    amount  INTEGER,');
+      Lines.Add('    pass    INTEGER');
+      Lines.Add(') RETURNS (');
+      Lines.Add('    number  INTEGER,');
+      Lines.Add('    match   VARCHAR(8191) CHARACTER SET UTF8');
+      Lines.Add(')');
+      Lines.Add('EXTERNAL NAME ''fb_regex!find''');
+      Lines.Add('ENGINE UDR^');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER PROCEDURE split_words(');
+      Lines.Add('    text VARCHAR(8191) CHARACTER SET UTF8');
+      Lines.Add(') RETURNS (');
+      Lines.Add('    number INTEGER,');
+      Lines.Add('    word   VARCHAR(8191) CHARACTER SET UTF8');
+      Lines.Add(')');
+      Lines.Add('EXTERNAL NAME ''fb_regex!split_words''');
+      Lines.Add('ENGINE UDR^');
+      Lines.Add('');
+      Lines.Add('CREATE OR ALTER PROCEDURE split(');
+      Lines.Add('    text      VARCHAR(8191) CHARACTER SET UTF8,');
+      Lines.Add('    separator VARCHAR(8191) CHARACTER SET UTF8');
+      Lines.Add(') RETURNS (');
+      Lines.Add('    number INTEGER,');
+      Lines.Add('    part   VARCHAR(8191) CHARACTER SET UTF8');
+      Lines.Add(')');
+      Lines.Add('EXTERNAL NAME ''fb_regex!split''');
+      Lines.Add('ENGINE UDR^');
+      Lines.Add('');
+      Lines.Add('SET TERM ; ^');
+
+    Script := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+
+  // Anwender kann Namen und Inhalt im Dialog anpassen
+  if not TfrmConfirmQuery.Execute('New UDR-Procedure' + IntToStr(dbIndex), Script) then
+    Exit;
+
+  // lokal per IBXScript ausfuehren und den Knoten aktualisieren
+  if ExecuteSQL(dbIndex, Script) then
   begin
-    QWindow:= ShowQueryWindow(TPNodeInfos(SelNode.Parent.Data)^.dbIndex, 'New UDR-Procedure' + IntToStr(dbIndex));
-
-    QWindow.meQuery.Lines.Clear;
-    QWindow.meQuery.Lines.Add('/*');
-    QWindow.meQuery.Lines.Add('  Firebird REGEX Package Procedures');
-    QWindow.meQuery.Lines.Add('  These are UDR-based procedures from fb_regex.dll');
-    QWindow.meQuery.Lines.Add('  for regex matching, finding, grouping, and splitting.');
-    QWindow.meQuery.Lines.Add('*/');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('SET TERM ^ ;');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER PROCEDURE matches(');
-    QWindow.meQuery.Lines.Add('    text    VARCHAR(8191) CHARACTER SET UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern VARCHAR(8191) CHARACTER SET UTF8');
-    QWindow.meQuery.Lines.Add(') RETURNS (');
-    QWindow.meQuery.Lines.Add('    number  INTEGER,');
-    QWindow.meQuery.Lines.Add('    groups  VARCHAR(8191) CHARACTER SET UTF8');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('EXTERNAL NAME ''fb_regex!matches''');
-    QWindow.meQuery.Lines.Add('ENGINE UDR^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER PROCEDURE groups(');
-    QWindow.meQuery.Lines.Add('    groups VARCHAR(8191) CHARACTER SET UTF8');
-    QWindow.meQuery.Lines.Add(') RETURNS (');
-    QWindow.meQuery.Lines.Add('    number INTEGER,');
-    QWindow.meQuery.Lines.Add('    origin INTEGER,');
-    QWindow.meQuery.Lines.Add('    finish INTEGER');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('EXTERNAL NAME ''fb_regex!groups''');
-    QWindow.meQuery.Lines.Add('ENGINE UDR^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER PROCEDURE find(');
-    QWindow.meQuery.Lines.Add('    text    VARCHAR(8191) CHARACTER SET UTF8,');
-    QWindow.meQuery.Lines.Add('    pattern VARCHAR(8191) CHARACTER SET UTF8,');
-    QWindow.meQuery.Lines.Add('    amount  INTEGER,');
-    QWindow.meQuery.Lines.Add('    pass    INTEGER');
-    QWindow.meQuery.Lines.Add(') RETURNS (');
-    QWindow.meQuery.Lines.Add('    number  INTEGER,');
-    QWindow.meQuery.Lines.Add('    match   VARCHAR(8191) CHARACTER SET UTF8');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('EXTERNAL NAME ''fb_regex!find''');
-    QWindow.meQuery.Lines.Add('ENGINE UDR^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER PROCEDURE split_words(');
-    QWindow.meQuery.Lines.Add('    text VARCHAR(8191) CHARACTER SET UTF8');
-    QWindow.meQuery.Lines.Add(') RETURNS (');
-    QWindow.meQuery.Lines.Add('    number INTEGER,');
-    QWindow.meQuery.Lines.Add('    word   VARCHAR(8191) CHARACTER SET UTF8');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('EXTERNAL NAME ''fb_regex!split_words''');
-    QWindow.meQuery.Lines.Add('ENGINE UDR^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER PROCEDURE split(');
-    QWindow.meQuery.Lines.Add('    text      VARCHAR(8191) CHARACTER SET UTF8,');
-    QWindow.meQuery.Lines.Add('    separator VARCHAR(8191) CHARACTER SET UTF8');
-    QWindow.meQuery.Lines.Add(') RETURNS (');
-    QWindow.meQuery.Lines.Add('    number INTEGER,');
-    QWindow.meQuery.Lines.Add('    part   VARCHAR(8191) CHARACTER SET UTF8');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('EXTERNAL NAME ''fb_regex!split''');
-    QWindow.meQuery.Lines.Add('ENGINE UDR^');
-    QWindow.meQuery.Lines.Add('');
-
-    QWindow.meQuery.Lines.Add('SET TERM ; ^');
-
-    QWindow.Show;
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNode);
+    SelNode.Expand(false);
   end;
 end;
 
@@ -4368,7 +4679,7 @@ begin
   SelNode:= tvMain.Selected;
   if (SelNode <> nil) and (SelNode.Parent <> nil) then
   begin
-    InitNewGen(TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex);
+    InitNewGen(TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex, SelNode.Parent);
     fmNewGen.edGenName.Text:= SelNode.Text;
     fmNewGen.edGenName.Enabled:= False;
     fmNewGen.cxTrigger.Checked:= True;
@@ -4380,33 +4691,49 @@ end;
 procedure TfmMain.lmCreateStoredProcClick(Sender: TObject);
 var
   SelNode: TTreeNode;
-  QWindow: TfmQueryWindow;
   AProcName: string;
+  dbIndex: integer;
+  Lines: TStringList;
+  Script: string;
 begin
-  SelNode:= tvMain.Selected;
-  if (SelNode <> nil) and (SelNode.Parent <> nil) then
-  if InputQuery('Create new stored procedure', 'Please enter new procedure name', AProcName) then
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
+
+  if not InputQuery('Create new stored procedure', 'Please enter new procedure name', AProcName) then
+    Exit;
+
+  dbIndex := TPNodeInfos(SelNode.Parent.Data)^.dbIndex;
+
+  Lines := TStringList.Create;
+  try
+    Lines.Add('CREATE PROCEDURE ' + MakeCaseSensitiveAuto(AProcName));
+    Lines.Add('-- Input parameters, you can modify,remove them');
+    Lines.Add('');
+    Lines.Add('( Input1 int, -- You can replace it by your first parameter');
+    Lines.Add(' Input2 varchar(20) -- you can replace it by your second parameter');
+    Lines.Add(')');
+    Lines.Add('RETURNS');
+    Lines.Add('( Out1 int -- You can replace it by your first parameter');
+    Lines.Add(')');
+    Lines.Add('AS');
+    Lines.Add('BEGIN');
+    Lines.Add('  -- Write your procedure code here');
+    Lines.Add('END;');
+
+    Script := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+
+  if not TfrmConfirmQuery.Execute('New Procedure#' + IntToStr(dbIndex) + ':' + AProcName, Script) then
+    Exit;
+
+  if ExecuteSQL(dbIndex, Script) then
   begin
-    QWindow:= ShowQueryWindow(TPNodeInfos(SelNode.Parent.Data)^.dbIndex, 'New Procedure#' +
-                    IntToStr(TPNodeInfos(SelNode.Data)^.dbIndex) + ':' + AProcName);
-
-    QWindow.meQuery.Lines.Clear;
- //   QWindow.meQuery.Lines.Add('SET TERM ^;');
-    QWindow.meQuery.Lines.Add('CREATE PROCEDURE ' + AProcName);
-    QWindow.meQuery.Lines.Add('-- Input parameters, you can modify,remove them');
-
-    QWindow.meQuery.Lines.Add('( Input1 int, -- You can replace it by your first parameter');
-    QWindow.meQuery.Lines.Add(' Input2 varchar(20) -- you can replace it by your second parameter');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('RETURNS');
-    QWindow.meQuery.Lines.Add('( Out1 int -- You can replace it by your first parameter');
-    QWindow.meQuery.Lines.Add(')');
-    QWindow.meQuery.Lines.Add('AS');
-    QWindow.meQuery.Lines.Add('BEGIN');
-    QWindow.meQuery.Lines.Add('  -- Write your procedure code here');
-    QWindow.meQuery.Lines.Add('END;');
-   // QWindow.meQuery.Lines.Add('SET TERM ;^');
-    QWindow.Show;
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNode);
+    SelNode.Expand(false);
   end;
 end;
 
@@ -4525,6 +4852,7 @@ var
   DBIndex: Integer;
   NodeInfo: TPNodeInfos;
   ObjectType: TTreeViewObjectType;
+  Ok: Boolean;
 begin
   SelNode := tvMain.Selected;
   if SelNode = nil then Exit;
@@ -4537,244 +4865,373 @@ begin
 
   case ObjectType of
     tvotTableTriggerRoot:
-      if  TPNodeInfos(SelNode.Parent.Data)^.ObjectType =  tvotTable then
-        CreateNewTrigger(DBIndex, tvMain.Selected.Parent.Text)
-      else
-        CreateNewTrigger(DBIndex, '');
+      begin
+        if  TPNodeInfos(SelNode.Parent.Data)^.ObjectType =  tvotTable then
+          Ok := CreateNewTrigger(DBIndex, tvMain.Selected.Parent.Text)
+        else
+          Ok := CreateNewTrigger(DBIndex, '');
+
+        // Wie die uebrigen Trigger-Erzeuger: den Knoten sofort aktualisieren,
+        // sonst sieht man den neuen Trigger erst nach Zu-/Aufklappen.
+        if Ok then
+        begin
+          turbocommon.MetaDataChanged := True;
+          FillObjectRoot(SelNode);
+          SelNode.Expand(false);
+        end;
+      end;
 
     tvotDBTriggerRoot:
-      CreateNewDBTrigger(DBIndex);
+      CreateNewDBTrigger(DBIndex, SelNode);
 
     tvotDDLTriggerRoot:
-      CreateNewDDLTrigger(DBIndex);
+      CreateNewDDLTrigger(DBIndex, SelNode);
 
     tvotUDRTableTriggerRoot:
-      CreateNewUDRTableTrigger(DBIndex);
+      CreateNewUDRTableTrigger(DBIndex, SelNode);
 
     tvotUDRDBTriggerRoot:
-      CreateNewUDRDBTrigger(DBIndex);
+      CreateNewUDRDBTrigger(DBIndex, SelNode);
 
     tvotUDRDDLTriggerRoot:
-      CreateNewUDRDDLTrigger(DBIndex);
+      CreateNewUDRDDLTrigger(DBIndex, SelNode);
 
   else
     CreateNewTrigger(DBIndex, '');
   end;
 end;
 
-procedure TfmMain.CreateNewDBTrigger(DBIndex: Integer);
+procedure TfmMain.CreateNewDBTrigger(DBIndex: Integer; ANode: TTreeNode);
 var
-  QWindow: TfmQueryWindow;
+  Lines: TStringList;
+  Script: string;
 begin
-  QWindow := ShowQueryWindow(DBIndex, 'New DB Trigger#' + IntToStr(DBIndex));
-  QWindow.meQuery.Lines.Clear;
-  QWindow.meQuery.Lines.Add('/*');
-  QWindow.meQuery.Lines.Add('  Database Trigger Template');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('  Available events:');
-  QWindow.meQuery.Lines.Add('    ON CONNECT');
-  QWindow.meQuery.Lines.Add('    ON DISCONNECT');
-  QWindow.meQuery.Lines.Add('    ON TRANSACTION START');
-  QWindow.meQuery.Lines.Add('    ON TRANSACTION COMMIT');
-  QWindow.meQuery.Lines.Add('    ON TRANSACTION ROLLBACK');
-  QWindow.meQuery.Lines.Add('*/');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('SET TERM ^;');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('CREATE TRIGGER NewDBTrigger');
-  QWindow.meQuery.Lines.Add('ACTIVE');
-  QWindow.meQuery.Lines.Add('ON CONNECT');
-  QWindow.meQuery.Lines.Add('POSITION 0');
-  QWindow.meQuery.Lines.Add('AS');
-  QWindow.meQuery.Lines.Add('BEGIN');
-  QWindow.meQuery.Lines.Add('  -- Database trigger code here');
-  QWindow.meQuery.Lines.Add('END ^');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('SET TERM ;^');
-  QWindow.Show;
+  Lines := TStringList.Create;
+  try
+    Lines.Add('/*');
+    Lines.Add('  Database Trigger Template');
+    Lines.Add('');
+    Lines.Add('  Available events:');
+    Lines.Add('    ON CONNECT');
+    Lines.Add('    ON DISCONNECT');
+    Lines.Add('    ON TRANSACTION START');
+    Lines.Add('    ON TRANSACTION COMMIT');
+    Lines.Add('    ON TRANSACTION ROLLBACK');
+    Lines.Add('*/');
+    Lines.Add('');
+    Lines.Add('SET TERM ^;');
+    Lines.Add('');
+    Lines.Add('CREATE TRIGGER NewDBTrigger');
+    Lines.Add('ACTIVE');
+    Lines.Add('ON CONNECT');
+    Lines.Add('POSITION 0');
+    Lines.Add('AS');
+    Lines.Add('BEGIN');
+    Lines.Add('  -- Database trigger code here');
+    Lines.Add('END ^');
+    Lines.Add('');
+    Lines.Add('SET TERM ;^');
+
+    Script := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+
+  // Anwender kann Name und Inhalt im Dialog anpassen
+  if not TfrmConfirmQuery.Execute('New DB Trigger#' + IntToStr(DBIndex), Script) then
+    Exit;
+
+  // lokal per IBXScript ausfuehren und den Trigger-Knoten aktualisieren
+  if ExecuteSQL(DBIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    if Assigned(ANode) then
+    begin
+      FillObjectRoot(ANode);
+      ANode.Expand(false);
+    end;
+  end;
 end;
 
-procedure TfmMain.CreateNewDDLTrigger(DBIndex: Integer);
+procedure TfmMain.CreateNewDDLTrigger(DBIndex: Integer; ANode: TTreeNode);
 var
-  QWindow: TfmQueryWindow;
+  Lines: TStringList;
+  Script: string;
 begin
-  QWindow := ShowQueryWindow(DBIndex, 'New DDL Trigger#' + IntToStr(DBIndex));
-  QWindow.meQuery.Lines.Clear;
-  QWindow.meQuery.Lines.Add('/*');
-  QWindow.meQuery.Lines.Add('  DDL Trigger Template');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('  Available events (examples):');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER ANY DDL STATEMENT');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE TABLE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER ALTER TABLE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER DROP TABLE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE PROCEDURE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER ALTER PROCEDURE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER DROP PROCEDURE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE FUNCTION');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER ALTER FUNCTION');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER DROP FUNCTION');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE PACKAGE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER DROP PACKAGE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE VIEW');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER DROP VIEW');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE SEQUENCE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER DROP SEQUENCE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE DOMAIN');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER DROP DOMAIN');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE EXCEPTION');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER DROP EXCEPTION');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE ROLE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER DROP ROLE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE INDEX');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER DROP INDEX');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE TRIGGER');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER DROP TRIGGER');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE USER');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER DROP USER');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER GRANT');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER REVOKE');
-  QWindow.meQuery.Lines.Add('*/');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('SET TERM ^;');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('CREATE TRIGGER NewDDLTrigger');
-  QWindow.meQuery.Lines.Add('ACTIVE');
-  QWindow.meQuery.Lines.Add('BEFORE ANY DDL STATEMENT');
-  QWindow.meQuery.Lines.Add('POSITION 0');
-  QWindow.meQuery.Lines.Add('AS');
-  QWindow.meQuery.Lines.Add('BEGIN');
-  QWindow.meQuery.Lines.Add('  -- DDL trigger code here');
-  QWindow.meQuery.Lines.Add('END ^');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('SET TERM ;^');
-  QWindow.Show;
+  Lines := TStringList.Create;
+  try
+    Lines.Add('/*');
+    Lines.Add('  DDL Trigger Template');
+    Lines.Add('');
+    Lines.Add('  Available events (examples):');
+    Lines.Add('    BEFORE/AFTER ANY DDL STATEMENT');
+    Lines.Add('    BEFORE/AFTER CREATE TABLE');
+    Lines.Add('    BEFORE/AFTER ALTER TABLE');
+    Lines.Add('    BEFORE/AFTER DROP TABLE');
+    Lines.Add('    BEFORE/AFTER CREATE PROCEDURE');
+    Lines.Add('    BEFORE/AFTER ALTER PROCEDURE');
+    Lines.Add('    BEFORE/AFTER DROP PROCEDURE');
+    Lines.Add('    BEFORE/AFTER CREATE FUNCTION');
+    Lines.Add('    BEFORE/AFTER ALTER FUNCTION');
+    Lines.Add('    BEFORE/AFTER DROP FUNCTION');
+    Lines.Add('    BEFORE/AFTER CREATE PACKAGE');
+    Lines.Add('    BEFORE/AFTER DROP PACKAGE');
+    Lines.Add('    BEFORE/AFTER CREATE VIEW');
+    Lines.Add('    BEFORE/AFTER DROP VIEW');
+    Lines.Add('    BEFORE/AFTER CREATE SEQUENCE');
+    Lines.Add('    BEFORE/AFTER DROP SEQUENCE');
+    Lines.Add('    BEFORE/AFTER CREATE DOMAIN');
+    Lines.Add('    BEFORE/AFTER DROP DOMAIN');
+    Lines.Add('    BEFORE/AFTER CREATE EXCEPTION');
+    Lines.Add('    BEFORE/AFTER DROP EXCEPTION');
+    Lines.Add('    BEFORE/AFTER CREATE ROLE');
+    Lines.Add('    BEFORE/AFTER DROP ROLE');
+    Lines.Add('    BEFORE/AFTER CREATE INDEX');
+    Lines.Add('    BEFORE/AFTER DROP INDEX');
+    Lines.Add('    BEFORE/AFTER CREATE TRIGGER');
+    Lines.Add('    BEFORE/AFTER DROP TRIGGER');
+    Lines.Add('    BEFORE/AFTER CREATE USER');
+    Lines.Add('    BEFORE/AFTER DROP USER');
+    Lines.Add('    BEFORE/AFTER GRANT');
+    Lines.Add('    BEFORE/AFTER REVOKE');
+    Lines.Add('*/');
+    Lines.Add('');
+    Lines.Add('SET TERM ^;');
+    Lines.Add('');
+    Lines.Add('CREATE TRIGGER NewDDLTrigger');
+    Lines.Add('ACTIVE');
+    Lines.Add('BEFORE ANY DDL STATEMENT');
+    Lines.Add('POSITION 0');
+    Lines.Add('AS');
+    Lines.Add('BEGIN');
+    Lines.Add('  -- DDL trigger code here');
+    Lines.Add('END ^');
+    Lines.Add('');
+    Lines.Add('SET TERM ;^');
+
+    Script := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+
+  // Anwender kann Name und Inhalt im Dialog anpassen
+  if not TfrmConfirmQuery.Execute('New DDL Trigger#' + IntToStr(DBIndex), Script) then
+    Exit;
+
+  // lokal per IBXScript ausfuehren und den Trigger-Knoten aktualisieren
+  if ExecuteSQL(DBIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    if Assigned(ANode) then
+    begin
+      FillObjectRoot(ANode);
+      ANode.Expand(false);
+    end;
+  end;
 end;
 
-procedure TfmMain.CreateNewUDRTableTrigger(DBIndex: Integer);
+procedure TfmMain.CreateNewUDRTableTrigger(DBIndex: Integer; ANode: TTreeNode);
 var
-  QWindow: TfmQueryWindow;
+  Lines: TStringList;
+  Script: string;
 begin
-  QWindow := ShowQueryWindow(DBIndex, 'New UDR Table Trigger#' + IntToStr(DBIndex));
-  QWindow.meQuery.Lines.Clear;
-  QWindow.meQuery.Lines.Add('/*');
-  QWindow.meQuery.Lines.Add('  UDR Table Trigger Template');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('  UDR Triggers require an external library');
-  QWindow.meQuery.Lines.Add('  that is registered on the server.');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('  The library must implement the required');
-  QWindow.meQuery.Lines.Add('  UDR interface (IUdrTriggerFactory).');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('  Example:');
-  QWindow.meQuery.Lines.Add('    EXTERNAL NAME ''my_library!entry_point''');
-  QWindow.meQuery.Lines.Add('    ENGINE UDR');
-  QWindow.meQuery.Lines.Add('*/');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('SET TERM ^;');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('CREATE TRIGGER NewUDRTableTrigger');
-  QWindow.meQuery.Lines.Add('ACTIVE');
-  QWindow.meQuery.Lines.Add('AFTER INSERT');
-  QWindow.meQuery.Lines.Add('ON YourTableName');
-  QWindow.meQuery.Lines.Add('POSITION 0');
-  QWindow.meQuery.Lines.Add('EXTERNAL NAME ''module_name!entry_point''');
-  QWindow.meQuery.Lines.Add('ENGINE UDR');
-  QWindow.meQuery.Lines.Add('^');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('SET TERM ;^');
-  QWindow.Show;
+  Lines := TStringList.Create;
+  try
+    Lines.Add('/*');
+    Lines.Add('  UDR Table Trigger Template');
+    Lines.Add('');
+    Lines.Add('  UDR Triggers require an external library');
+    Lines.Add('  that is registered on the server.');
+    Lines.Add('');
+    Lines.Add('  The library must implement the required');
+    Lines.Add('  UDR interface (IUdrTriggerFactory).');
+    Lines.Add('');
+    Lines.Add('  Example:');
+    Lines.Add('    EXTERNAL NAME ''my_library!entry_point''');
+    Lines.Add('    ENGINE UDR');
+    Lines.Add('*/');
+    Lines.Add('');
+    Lines.Add('SET TERM ^;');
+    Lines.Add('');
+    Lines.Add('CREATE TRIGGER NewUDRTableTrigger');
+    Lines.Add('ACTIVE');
+    Lines.Add('AFTER INSERT');
+    Lines.Add('ON YourTableName');
+    Lines.Add('POSITION 0');
+    Lines.Add('EXTERNAL NAME ''module_name!entry_point''');
+    Lines.Add('ENGINE UDR');
+    Lines.Add('^');
+    Lines.Add('');
+    Lines.Add('SET TERM ;^');
+
+    Script := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+
+  // Anwender kann Name und Inhalt im Dialog anpassen
+  if not TfrmConfirmQuery.Execute('New UDR Table Trigger#' + IntToStr(DBIndex), Script) then
+    Exit;
+
+  // lokal per IBXScript ausfuehren und den Trigger-Knoten aktualisieren
+  if ExecuteSQL(DBIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    if Assigned(ANode) then
+    begin
+      FillObjectRoot(ANode);
+      ANode.Expand(false);
+    end;
+  end;
 end;
 
-procedure TfmMain.CreateNewUDRDBTrigger(DBIndex: Integer);
+procedure TfmMain.CreateNewUDRDBTrigger(DBIndex: Integer; ANode: TTreeNode);
 var
-  QWindow: TfmQueryWindow;
+  Lines: TStringList;
+  Script: string;
 begin
-  QWindow := ShowQueryWindow(DBIndex, 'New UDR DB Trigger#' + IntToStr(DBIndex));
-  QWindow.meQuery.Lines.Clear;
-  QWindow.meQuery.Lines.Add('/*');
-  QWindow.meQuery.Lines.Add('  UDR Database Trigger Template');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('  UDR Triggers require an external library');
-  QWindow.meQuery.Lines.Add('  that is registered on the server.');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('  Available events:');
-  QWindow.meQuery.Lines.Add('    ON CONNECT');
-  QWindow.meQuery.Lines.Add('    ON DISCONNECT');
-  QWindow.meQuery.Lines.Add('    ON TRANSACTION START');
-  QWindow.meQuery.Lines.Add('    ON TRANSACTION COMMIT');
-  QWindow.meQuery.Lines.Add('    ON TRANSACTION ROLLBACK');
-  QWindow.meQuery.Lines.Add('*/');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('SET TERM ^;');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('CREATE TRIGGER NewUDRDBTrigger');
-  QWindow.meQuery.Lines.Add('ACTIVE');
-  QWindow.meQuery.Lines.Add('ON CONNECT');
-  QWindow.meQuery.Lines.Add('POSITION 0');
-  QWindow.meQuery.Lines.Add('EXTERNAL NAME ''module_name!entry_point''');
-  QWindow.meQuery.Lines.Add('ENGINE UDR');
-  QWindow.meQuery.Lines.Add('^');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('SET TERM ;^');
-  QWindow.Show;
+  Lines := TStringList.Create;
+  try
+    Lines.Add('/*');
+    Lines.Add('  UDR Database Trigger Template');
+    Lines.Add('');
+    Lines.Add('  UDR Triggers require an external library');
+    Lines.Add('  that is registered on the server.');
+    Lines.Add('');
+    Lines.Add('  Available events:');
+    Lines.Add('    ON CONNECT');
+    Lines.Add('    ON DISCONNECT');
+    Lines.Add('    ON TRANSACTION START');
+    Lines.Add('    ON TRANSACTION COMMIT');
+    Lines.Add('    ON TRANSACTION ROLLBACK');
+    Lines.Add('*/');
+    Lines.Add('');
+    Lines.Add('SET TERM ^;');
+    Lines.Add('');
+    Lines.Add('CREATE TRIGGER NewUDRDBTrigger');
+    Lines.Add('ACTIVE');
+    Lines.Add('ON CONNECT');
+    Lines.Add('POSITION 0');
+    Lines.Add('EXTERNAL NAME ''module_name!entry_point''');
+    Lines.Add('ENGINE UDR');
+    Lines.Add('^');
+    Lines.Add('');
+    Lines.Add('SET TERM ;^');
+
+    Script := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+
+  // Anwender kann Name und Inhalt im Dialog anpassen
+  if not TfrmConfirmQuery.Execute('New UDR DB Trigger#' + IntToStr(DBIndex), Script) then
+    Exit;
+
+  // lokal per IBXScript ausfuehren und den Trigger-Knoten aktualisieren
+  if ExecuteSQL(DBIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    if Assigned(ANode) then
+    begin
+      FillObjectRoot(ANode);
+      ANode.Expand(false);
+    end;
+  end;
 end;
 
-procedure TfmMain.CreateNewUDRDDLTrigger(DBIndex: Integer);
+procedure TfmMain.CreateNewUDRDDLTrigger(DBIndex: Integer; ANode: TTreeNode);
 var
-  QWindow: TfmQueryWindow;
+  Lines: TStringList;
+  Script: string;
 begin
-  QWindow := ShowQueryWindow(DBIndex, 'New UDR DDL Trigger#' + IntToStr(DBIndex));
-  QWindow.meQuery.Lines.Clear;
-  QWindow.meQuery.Lines.Add('/*');
-  QWindow.meQuery.Lines.Add('  UDR DDL Trigger Template');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('  UDR Triggers require an external library');
-  QWindow.meQuery.Lines.Add('  that is registered on the server.');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('  Available events:');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER ANY DDL STATEMENT');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE TABLE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER DROP TABLE');
-  QWindow.meQuery.Lines.Add('    BEFORE/AFTER CREATE PROCEDURE');
-  QWindow.meQuery.Lines.Add('    ... and more');
-  QWindow.meQuery.Lines.Add('*/');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('SET TERM ^;');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('CREATE TRIGGER NewUDRDDLTrigger');
-  QWindow.meQuery.Lines.Add('ACTIVE');
-  QWindow.meQuery.Lines.Add('BEFORE ANY DDL STATEMENT');
-  QWindow.meQuery.Lines.Add('POSITION 0');
-  QWindow.meQuery.Lines.Add('EXTERNAL NAME ''module_name!entry_point''');
-  QWindow.meQuery.Lines.Add('ENGINE UDR');
-  QWindow.meQuery.Lines.Add('^');
-  QWindow.meQuery.Lines.Add('');
-  QWindow.meQuery.Lines.Add('SET TERM ;^');
-  QWindow.Show;
+  Lines := TStringList.Create;
+  try
+    Lines.Add('/*');
+    Lines.Add('  UDR DDL Trigger Template');
+    Lines.Add('');
+    Lines.Add('  UDR Triggers require an external library');
+    Lines.Add('  that is registered on the server.');
+    Lines.Add('');
+    Lines.Add('  Available events:');
+    Lines.Add('    BEFORE/AFTER ANY DDL STATEMENT');
+    Lines.Add('    BEFORE/AFTER CREATE TABLE');
+    Lines.Add('    BEFORE/AFTER DROP TABLE');
+    Lines.Add('    BEFORE/AFTER CREATE PROCEDURE');
+    Lines.Add('    ... and more');
+    Lines.Add('*/');
+    Lines.Add('');
+    Lines.Add('SET TERM ^;');
+    Lines.Add('');
+    Lines.Add('CREATE TRIGGER NewUDRDDLTrigger');
+    Lines.Add('ACTIVE');
+    Lines.Add('BEFORE ANY DDL STATEMENT');
+    Lines.Add('POSITION 0');
+    Lines.Add('EXTERNAL NAME ''module_name!entry_point''');
+    Lines.Add('ENGINE UDR');
+    Lines.Add('^');
+    Lines.Add('');
+    Lines.Add('SET TERM ;^');
+
+    Script := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+
+  // Anwender kann Name und Inhalt im Dialog anpassen
+  if not TfrmConfirmQuery.Execute('New UDR DDL Trigger#' + IntToStr(DBIndex), Script) then
+    Exit;
+
+  // lokal per IBXScript ausfuehren und den Trigger-Knoten aktualisieren
+  if ExecuteSQL(DBIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    if Assigned(ANode) then
+    begin
+      FillObjectRoot(ANode);
+      ANode.Expand(false);
+    end;
+  end;
 end;
 
 (******************  Create New View   ***************)
 procedure TfmMain.lmCreateViewClick(Sender: TObject);
 var
   SelNode: TTreeNode;
-  QWindow: TfmQueryWindow;
   AViewName: string;
   dbIndex: integer;
+  Lines: TStringList;
+  Script: string;
 begin
-  SelNode:= tvMain.Selected;
-  if (SelNode <> nil) and (SelNode.Parent <> nil) then
-  if InputQuery('Create new view', 'Please enter new view name', AViewName) then
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
+
+  if not InputQuery('Create new view', 'Please enter new view name', AViewName) then
+    Exit;
+
+  dbIndex := TPNodeInfos(SelNode.Data)^.dbIndex;
+
+  Lines := TStringList.Create;
+  try
+    Lines.Add('CREATE VIEW ' + MakeCaseSensitiveAuto(AViewName) + ' (');
+    Lines.Add('Field1Name, Field2Name) ');
+    Lines.Add('AS');
+    Lines.Add('SELECT Field1, Field2 FROM ATableName');
+    Lines.Add('-- WHERE condition');
+
+    Script := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+
+  if not TfrmConfirmQuery.Execute('New View#' + IntToStr(dbIndex) + ':' + AViewName, Script) then
+    Exit;
+
+  if ExecuteSQL(dbIndex, Script) then
   begin
-    dbIndex := TPNodeInfos(SelNode.Data)^.dbIndex;
-    QWindow:= ShowQueryWindow(TPNodeInfos(SelNode.Parent.Data)^.dbIndex, 'New View#' + IntToStr(dbIndex) + ':' +  AViewName);
-    QWindow.meQuery.Lines.Clear;
-    QWindow.meQuery.Lines.Add('CREATE VIEW "' + AViewName + '" (');
-    QWindow.meQuery.Lines.Add('Field1Name, Field2Name) ');
-    QWindow.meQuery.Lines.Add('AS');
-    QWindow.meQuery.Lines.Add('SELECT Field1, Field2 FROM ATableName');
-    QWindow.meQuery.Lines.Add('-- WHERE condition');
-    QWindow.Show;
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNode);
+    SelNode.Expand(false);
   end;
 end;
 
@@ -4797,7 +5254,7 @@ begin
   if (SelNode <> nil) and (SelNode.Parent <> nil) then
   begin
     QWindow:= ShowQueryWindow(TPNodeInfos(SelNode.Parent.Parent.Data)^.dbIndex, SelNode.Text, SelNode.Data);
-    QWindow.meQuery.Lines.Text:= 'select * from ' + SelNode.Text;
+    QWindow.meQuery.Lines.Text:= 'select * from ' + MakeCaseSensitiveAuto(SelNode.Text);
     QWindow.bbRunClick(nil);
     QWindow.Show;
   end;
@@ -4927,9 +5384,9 @@ begin
 
     GetViewInfo(dbIndex, AViewName, Columns, ViewBody);
     QWindow.meQuery.Lines.Clear;
-    QWindow.meQuery.Lines.Add('DROP VIEW "' + AViewName + '";');
+    QWindow.meQuery.Lines.Add('DROP VIEW ' + MakeCaseSensitiveAuto(AViewName) + ';');
     QWindow.meQuery.Lines.Add('');
-    QWindow.meQuery.Lines.Add('CREATE VIEW "' + AViewName + '" (' + Columns + ')');
+    QWindow.meQuery.Lines.Add('CREATE VIEW ' + MakeCaseSensitiveAuto(AViewName) + ' (' + Columns + ')');
     QWindow.meQuery.Lines.Add('AS');
 
     QWindow.meQuery.Text:= QWindow.meQuery.Text + ViewBody;
@@ -4941,36 +5398,52 @@ end;
 procedure TfmMain.lmNewDomainClick(Sender: TObject);
 var
   SelNode: TTreeNode;
-  QWindow: TfmQueryWindow;
   Line: string;
   dbIndex: integer;
+  Lines: TStringList;
+  Script: string;
 begin
-  SelNode:= tvMain.Selected;
-   if (SelNode = nil) or  (SelNode.Parent = nil) then exit;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
 
   dbIndex := TPNodeInfos(SelNode.Parent.Data)^.dbIndex;
 
   fmNewDomain.Init(dbIndex);
 
-  if fmNewDomain.ShowModal = mrOk then
-  with QWindow do
-  begin
-    QWindow:= ShowQueryWindow(dbIndex, 'New Domain#' + IntToStr(dbIndex));
-    meQuery.Lines.Clear;
-    Line:= 'CREATE DOMAIN ' + fmNewDomain.edName.Text + ' AS ' + fmNewDomain.cbType.Text;
+  if fmNewDomain.ShowModal <> mrOk then
+    Exit;
+
+  Lines := TStringList.Create;
+  try
+    Line := 'CREATE DOMAIN ' + MakeCaseSensitiveAuto(fmNewDomain.edName.Text) +
+      ' AS ' + fmNewDomain.cbType.Text;
     if Pos('char', LowerCase(fmNewDomain.cbType.Text)) > 0 then
-      Line:= Line + '(' + IntToStr(fmNewDomain.seSize.Value) + ')';
-    meQuery.Lines.Add(Line);
+      Line := Line + '(' + IntToStr(fmNewDomain.seSize.Value) + ')';
+    Lines.Add(Line);
 
     if Trim(fmNewDomain.edDefault.Text) <> '' then
     begin
       if (Pos('char', LowerCase(fmNewDomain.cbType.Text)) > 0) or
-        (LowerCase(fmNewDomain.cbType.Text)='cstring') then
-        meQuery.Lines.Add('DEFAULT ' + QuotedStr(fmNewDomain.edDefault.Text))
+        (LowerCase(fmNewDomain.cbType.Text) = 'cstring') then
+        Lines.Add('DEFAULT ' + QuotedStr(fmNewDomain.edDefault.Text))
       else
-        meQuery.Lines.Add('DEFAULT ' + fmNewDomain.edDefault.Text);
+        Lines.Add('DEFAULT ' + fmNewDomain.edDefault.Text);
     end;
-    Show;
+
+    Script := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+
+  if not TfrmConfirmQuery.Execute('New Domain#' + IntToStr(dbIndex), Script) then
+    Exit;
+
+  if ExecuteSQL(dbIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNode);
+    SelNode.Expand(false);
   end;
 end;
 
@@ -4978,17 +5451,25 @@ end;
 procedure TfmMain.lmNewExceptionClick(Sender: TObject);
 var
   SelNode: TTreeNode;
-  QWindow: TfmQueryWindow;
   dbIndex: integer;
+  Script: string;
 begin
-  SelNode:= tvMain.Selected;
-  if (SelNode <> nil) and (SelNode.Parent <> nil) then
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
+
+  dbIndex := TPNodeInfos(SelNode.Data)^.dbIndex;
+
+  Script := 'CREATE EXCEPTION Exception_name_1 ''exception message'';';
+
+  if not TfrmConfirmQuery.Execute('New Exception#' + IntToStr(dbIndex), Script) then
+    Exit;
+
+  if ExecuteSQL(dbIndex, Script) then
   begin
-    dbIndex := TPNodeInfos(SelNode.Data)^.dbIndex;
-    QWindow:= ShowQueryWindow(dbIndex, 'New Exception#' + IntToStr(dbIndex));
-    QWindow.meQuery.Lines.Clear;
-    QWindow.meQuery.Lines.Add('CREATE EXCEPTION Exception_name_1 ''exception message'';');
-    QWindow.Show;
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNode);
+    SelNode.Expand(false);
   end;
 end;
 
@@ -5219,23 +5700,31 @@ begin
 end;
 
 (**************  Initialize New Generator form  *************)
-procedure TfmMain.InitNewGen(DatabaseIndex: Integer);
+procedure TfmMain.InitNewGen(DatabaseIndex: Integer; ARefreshNode: TTreeNode = nil);
 var
   Rec: TDatabaseRec;
 begin
   Rec:= RegisteredDatabases[DatabaseIndex];
-  fmNewGen.Init(DatabaseIndex);
+  fmNewGen.Init(DatabaseIndex, ARefreshNode);
 end;
 
 procedure TfmMain.lmNewGenClick(Sender: TObject);
 var
-  SelNode: TTreeNode;
+  SelNode, RootNode: TTreeNode;
+  NI: TPNodeInfos;
 begin
   SelNode := tvMain.Selected;
   if (SelNode = nil) or (SelNode.Parent = nil) then
     Exit;
 
-  fmNewGen.Init(TPNodeInfos(SelNode.Parent.Data)^.dbIndex);
+  // Aufruf entweder auf dem Generatoren-Ordner selbst oder auf einer Sequence.
+  // In beiden Faellen ist der Generatoren-Ordner das Refresh-Ziel.
+  RootNode := SelNode.Parent;
+  NI := TPNodeInfos(SelNode.Data);
+  if (NI <> nil) and (NI^.ObjectType = tvotGeneratorRoot) then
+    RootNode := SelNode;
+
+  fmNewGen.Init(TPNodeInfos(RootNode.Data)^.dbIndex, RootNode);
   fmNewGen.ShowModal;
 end;
 
@@ -5263,28 +5752,48 @@ end;
 procedure TfmMain.lmNewUDFClick(Sender: TObject);
 var
   SelNode: TTreeNode;
-  QWindow: TfmQueryWindow;
   AFuncName: string;
   ModuleName, EntryPoint: string;
   dbIndex: integer;
+  Lines: TStringList;
+  Script: string;
 begin
-  SelNode:= tvMain.Selected;
-  ModuleName:= '<modulename>';
-  EntryPoint:= '<entryname>';
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
+
+  ModuleName := '<modulename>';
+  EntryPoint := '<entryname>';
   dbIndex := TPNodeInfos(SelNode.Parent.Data)^.dbIndex;
-  if (SelNode <> nil) and (SelNode.Parent <> nil) then
-  if InputQuery('Create new UDF-Function', 'Please enter new Function name', AFuncName) then
-  if InputQuery('Create new UDF-Function', 'Please enter module name (Library)', ModuleName) then
-  if InputQuery('Create new UDF-Function', 'Please enter entry point (External Function name)', EntryPoint) then
+
+  if not InputQuery('Create new UDF-Function', 'Please enter new Function name', AFuncName) then
+    Exit;
+  if not InputQuery('Create new UDF-Function', 'Please enter module name (Library)', ModuleName) then
+    Exit;
+  if not InputQuery('Create new UDF-Function', 'Please enter entry point (External Function name)', EntryPoint) then
+    Exit;
+
+  Lines := TStringList.Create;
+  try
+    Lines.Add('DECLARE EXTERNAL Function "' + AFuncName + '"');
+    Lines.Add('-- (int, varchar(100))');
+    Lines.Add('RETURNS (int)');
+    Lines.Add('ENTRY_POINT ' + QuotedStr(entryPoint));
+    Lines.Add('MODULE_NAME ' + QuotedStr(modulename) + ';');
+
+    Script := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+
+  if not TfrmConfirmQuery.Execute('New UDF#' + IntToStr(dbIndex) + ':' + AFuncName, Script) then
+    Exit;
+
+  if ExecuteSQL(dbIndex, Script) then
   begin
-    QWindow:= ShowQueryWindow(dbIndex, 'New UDF#' + IntToStr(dbIndex) + ':' + AFuncName);
-    QWindow.meQuery.Lines.Clear;
-    QWindow.meQuery.Lines.Add('DECLARE EXTERNAL Function "' + AFuncName + '"');
-    QWindow.meQuery.Lines.Add('-- (int, varchar(100))');
-    QWindow.meQuery.Lines.Add('RETURNS (int)');
-    QWindow.meQuery.Lines.Add('ENTRY_POINT ' + QuotedStr(entryPoint));
-    QWindow.meQuery.Lines.Add('MODULE_NAME ' + QuotedStr(modulename) + ';');
-    QWindow.Show;
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNode);
+    SelNode.Expand(false);
   end;
 end;
 
@@ -5737,7 +6246,8 @@ begin
     QWindow.meQuery.Lines.Add('SET TERM ^ ;');
     QWindow.meQuery.Lines.Add('');
 
-    QWindow.meQuery.Lines.Add('CREATE OR ALTER PROCEDURE InsertTo' + ATableName + ' (');
+    QWindow.meQuery.Lines.Add('CREATE OR ALTER PROCEDURE ' +
+      MakeCaseSensitiveAuto('InsertTo' + ATableName) + ' (');
 
     // Parameterliste erzeugen
     for i := 0 to FieldList.Count - 1 do
@@ -5771,7 +6281,7 @@ begin
       end;
     end;
 
-    QWindow.meQuery.Lines.Add('  INSERT INTO ' + ATableName + ' (' + InsertCols + ')');
+    QWindow.meQuery.Lines.Add('  INSERT INTO ' + MakeCaseSensitiveAuto(ATableName) + ' (' + InsertCols + ')');
     QWindow.meQuery.Lines.Add('  VALUES (' + InsertVals + ');');
 
     QWindow.meQuery.Lines.Add('END ^');
@@ -5817,7 +6327,8 @@ begin
     QWindow:= ShowQueryWindow(dbIndex, 'Script as update#' + IntToStr(dbIndex) + ':' + ATableName);
 
     QWindow.meQuery.Lines.Clear;
-    QWindow.meQuery.Lines.Add('create procedure Update' + ATableName + ' (');
+    QWindow.meQuery.Lines.Add('create procedure ' +
+      MakeCaseSensitiveAuto('Update' + ATableName) + ' (');
 
     // Params
     ParamAndValue:= '';
@@ -5888,7 +6399,7 @@ begin
     QWindow.meQuery.Lines.Add(')');
     QWindow.meQuery.Lines.Add('AS');
     QWindow.meQuery.Lines.Add('BEGIN');
-    QWindow.meQuery.Lines.Add('update ' + ATableName);
+    QWindow.meQuery.Lines.Add('update ' + MakeCaseSensitiveAuto(ATableName));
     QWindow.meQuery.Lines.Add('set ' + ParamAndValue);
     QWindow.meQuery.Lines.Add('where ' + WhereClause + ';');
     QWindow.meQuery.Lines.Add('END;');
@@ -5945,21 +6456,35 @@ var
   AGenName: string;
   OrigValue: string;
   dbIndex: Integer;
+  Script: string;
 begin
-  SelNode:= tvMain.Selected;
-  if (SelNode <> nil) and (SelNode.Parent <> nil) then
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
+
+  dbIndex := TPNodeInfos(SelNode.Data)^.dbIndex;
+
+  // Sequenzname casesensitiv einsetzen (MakeCaseSensitiveAuto quotet nur,
+  // wenn der Name nicht komplett gross geschrieben ist)
+  AGenName := SelNode.Text;
+  SQLQuery1.Close;
+  SQLQuery1.SQL.Text := 'select GEN_ID(' + MakeCaseSensitiveAuto(AGenName) + ', 0) from RDB$Database;';
+  SQLQuery1.Open;
+  OrigValue := SQLQuery1.Fields[0].AsString;
+  SQLQuery1.Close;
+
+  // Firebird kennt kein "SET Sequence ... TO ..." (weder FB 5 noch 6).
+  // Korrekt und von FB 1.5 bis 6 unterstuetzt: SET GENERATOR.
+  Script := 'SET GENERATOR ' + MakeCaseSensitiveAuto(AGenName) + ' TO ' + OrigValue + ';';
+
+  if not TfrmConfirmQuery.Execute('setSeqVal#' + IntToStr(dbIndex) + ':' + AGenName, Script) then
+    Exit;
+
+  if ExecuteSQL(dbIndex, Script) then
   begin
-    dbIndex:= TPNodeInfos(SelNode.Data)^.dbIndex;
-
-    AGenName:= SelNode.Text;
-    SQLQuery1.Close;
-    SQLQuery1.SQL.Text:= 'select GEN_ID(' + AGenName + ', 0) from RDB$Database;';
-
-    SQLQuery1.Open;
-    OrigValue:= SQLQuery1.Fields[0].AsString;
-    SQLQuery1.Close;
-
-    ShowCompleteQueryWindow(dbIndex, 'setSeqVal#' +  IntToStr(dbIndex) + ':' + AGenName, 'SET Sequence ' + AGenName + ' TO ' + OrigValue);
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNode.Parent);
+    SelNode.Parent.Expand(false);
   end;
 end;
 
@@ -7662,7 +8187,7 @@ begin
 
     GetViewInfo(dbIndex, AViewName, Columns, ViewBody);
     fmViewView.seScript.Lines.Clear;
-    fmViewView.seScript.Lines.Text:= 'create view "' + AviewName + '" (' + Columns + ')' + LineEnding + ViewBody;
+    fmViewView.seScript.Lines.Text:= 'create view ' + MakeCaseSensitiveAuto(AviewName) + ' (' + Columns + ')' + LineEnding + ViewBody;
     PageControl1.ActivePage:= ATab;
 
     fmViewView.Init(NodeInfos);
@@ -7784,7 +8309,7 @@ begin
   SetConnection(dbIndex);
   AGenName := SelNode.Text;
   SQLQuery1.Close;
-  SQLQuery1.SQL.Text := 'select GEN_ID(' + AGenName + ', 0) from RDB$Database;';
+  SQLQuery1.SQL.Text := 'select GEN_ID(' + MakeCaseSensitiveAuto(AGenName) + ', 0) from RDB$Database;';
   SQLQuery1.Open;
 
   // Prüfen ob ViewForm schon existiert
@@ -8737,17 +9262,25 @@ end;
 procedure TfmMain.lmNewRoleClick(Sender: TObject);
 var
   SelNode: TTreeNode;
-  QWindow: TfmQueryWindow;
   dbIndex: integer;
+  Script: string;
 begin
-  SelNode:= tvMain.Selected;
+  SelNode := tvMain.Selected;
+  if (SelNode = nil) or (SelNode.Parent = nil) then
+    Exit;
+
   dbIndex := TPNodeInfos(SelNode.Parent.Data)^.dbIndex;
-  if (SelNode <> nil) and (SelNode.Parent <> nil) then
+
+  Script := 'CREATE ROLE role_name;';
+
+  if not TfrmConfirmQuery.Execute('New Role#' + IntToStr(dbIndex), Script) then
+    Exit;
+
+  if ExecuteSQL(dbIndex, Script) then
   begin
-    QWindow:= ShowQueryWindow(dbIndex, 'New Role#' + IntToStr(dbIndex));
-    QWindow.meQuery.Lines.Clear;
-    QWindow.meQuery.Lines.Add('CREATE ROLE role_name;');
-    QWindow.Show;
+    turbocommon.MetaDataChanged := True;
+    FillObjectRoot(SelNode);
+    SelNode.Expand(false);
   end;
 end;
 

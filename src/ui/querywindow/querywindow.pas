@@ -3050,6 +3050,10 @@ begin
               if DDLSQLTrans.InTransaction then
                 DDLSQLTrans.CommitRetaining;
 
+            // Metadaten haben sich geaendert -> der Hauptbaum baut sich beim
+            // naechsten Expand neu auf (gilt fuer jede DDL aus dem QueryWindow)
+            turbocommon.MetaDataChanged := True;
+
             FTab.Caption := 'DDL Executed';
             FResultMemo.Visible := True;
             FResultMemo.Clear;
@@ -3224,6 +3228,10 @@ begin
       if FScriptTrans.InTransaction then
         if cxAutoCommit.Checked then
           FScriptTrans.CommitRetaining;
+
+      // Metadaten haben sich geaendert -> der Hauptbaum baut sich beim
+      // naechsten Expand neu auf (gilt fuer jedes DDL-Skript aus dem QueryWindow)
+      turbocommon.MetaDataChanged := True;
 
       Result := True;
       meResult.Lines.Text := FormatDateTime('hh:nn:ss.z', Now) +

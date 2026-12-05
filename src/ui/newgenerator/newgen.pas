@@ -5,7 +5,7 @@ unit NewGen;
 interface
 
 uses
-  Classes, SysUtils, FileUtil, LResources, Forms, Controls,
+  Classes, SysUtils, FileUtil, LResources, Forms, Controls, ComCtrls,
   Graphics, Dialogs, StdCtrls, Buttons,
   fbcommon,
   turbocommon,
@@ -36,8 +36,9 @@ type
     FDBIndex: Integer;
     FExtractor: TSimpleObjExtractor;
     FExtractorDBIndex: Integer;
+    FRefreshNode: TTreeNode;
   public
-    procedure Init(dbIndex: Integer);
+    procedure Init(dbIndex: Integer; ARefreshNode: TTreeNode = nil);
   end;
 
 var
@@ -47,13 +48,15 @@ implementation
 
 { TfmNewGen }
 
-uses main;
+uses main, confirm_query;
 
 procedure TfmNewGen.bbCreateGenClick(Sender: TObject);
 var
   List: TStringList;
   Valid: Boolean;
   GenName, TableName, FieldName: string;
+  TriggerName, RawGenName: string;
+  Script: string;
 begin
   if Trim(edGenName.Text) = '' then
   begin
@@ -62,12 +65,19 @@ begin
   end;
 
   Valid := True;
+  Script := '';
   List := TStringList.Create;
   try
     // Case-Sensitivity: alle Identifier auto-quoten
-    GenName   := MakeCaseSensitiveAuto(Trim(edGenName.Text));
-    TableName := MakeCaseSensitiveAuto(Trim(cbTables.Text));
-    FieldName := MakeCaseSensitiveAuto(Trim(cbFields.Text));
+    RawGenName := StripIdentifierQuotes(Trim(edGenName.Text));
+    GenName    := MakeCaseSensitiveAuto(RawGenName);
+    TableName  := MakeCaseSensitiveAuto(Trim(cbTables.Text));
+    FieldName  := MakeCaseSensitiveAuto(Trim(cbFields.Text));
+
+    // Den Trigger NICHT wie die Sequenz nennen. Sonst sieht man im Baum nicht,
+    // dass es zwei Objekte gibt — und der spaetere DROP SEQUENCE scheitert an
+    // einer Abhaengigkeit, die unter der Tabelle versteckt ist.
+    TriggerName := MakeCaseSensitiveAuto(RawGenName + '_BI');
 
     // CREATE GENERATOR läuft auf FB 1.0 bis 6 — keine Versions-Weiche nötig
     List.Add('CREATE GENERATOR ' + GenName + ';');
@@ -82,12 +92,12 @@ begin
         // Versions-Weiche: FB 1.5 nutzt "FOR table", FB 2.0+ nutzt "ON table"
         if RegisteredDatabases[FDBIndex].RegRec.ServerVersionMajor < 2 then
         begin
-          List.Add('CREATE TRIGGER ' + GenName + ' FOR ' + TableName);
+          List.Add('CREATE TRIGGER ' + TriggerName + ' FOR ' + TableName);
           List.Add('ACTIVE BEFORE INSERT POSITION 0');
         end
         else
         begin
-          List.Add('CREATE TRIGGER ' + GenName);
+          List.Add('CREATE TRIGGER ' + TriggerName);
           List.Add('ACTIVE BEFORE INSERT');
           List.Add('ON ' + TableName);
           List.Add('POSITION 0');
@@ -103,13 +113,28 @@ begin
     end;
 
     if Valid then
-    begin
-      fmMain.ShowCompleteQueryWindow(FDBIndex,
-        'New Sequence#' + IntToStr(FDBIndex) + ':' + GenName, List.Text);
-      Close;
-    end;
+      Script := List.Text;
   finally
     List.Free;
+  end;
+
+  if not Valid then
+    Exit;
+
+  // Anwender kann Name und Trigger-Code im Dialog noch anpassen
+  if not TfrmConfirmQuery.Execute('New Sequence#' + IntToStr(FDBIndex) + ':' + GenName, Script) then
+    Exit;
+
+  // lokal ausfuehren und den Generatoren-Knoten aktualisieren
+  if fmMain.ExecuteSQL(FDBIndex, Script) then
+  begin
+    turbocommon.MetaDataChanged := True;
+    if Assigned(FRefreshNode) then
+    begin
+      fmMain.FillObjectRoot(FRefreshNode);
+      FRefreshNode.Expand(false);
+    end;
+    Close;
   end;
 end;
 
@@ -175,11 +200,12 @@ begin
     FreeAndNil(FExtractor);
 end;
 
-procedure TfmNewGen.Init(dbIndex: Integer);
+procedure TfmNewGen.Init(dbIndex: Integer; ARefreshNode: TTreeNode = nil);
 var
   TableList: TStringList;
 begin
   FDBIndex := dbIndex;
+  FRefreshNode := ARefreshNode;
   FExtractorDBIndex := -1;   // Erzwingt Neu-Erzeugung in FormShow
 
   // ============================================================

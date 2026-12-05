@@ -68,7 +68,7 @@ inherited frmMessageDlg: TfrmMessageDlg
     Top = 16
     Width = 408
     DragKind = dkDock
-    Enabled = False
+    ReadOnly = True
     TabOrder = 1
   end
   inherited JCScaler1: TJCScaler[2]

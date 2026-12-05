@@ -1301,10 +1301,10 @@ begin
 
   SL := TStringList.Create;
   try
-    SL.Add('CREATE TABLE ' + FTableName + ' (');
+    SL.Add('CREATE TABLE ' + MakeCaseSensitiveAuto(FTableName) + ' (');
     for i := 0 to High(FFields) do
     begin
-      SL.Add('  ' + FFields[i].FieldName + ' ' + FFields[i].FieldType +
+      SL.Add('  ' + MakeCaseSensitiveAuto(FFields[i].FieldName) + ' ' + FFields[i].FieldType +
              IfThen(i < High(FFields), ',', ''));
     end;
     SL.Add(');');
