@@ -12,6 +12,7 @@ uses
   fServerSession,
   turbocommon,
   fbcommon,
+  fbcatalog,
   fSetFBClient,
   uthemeselector,
 
@@ -115,7 +116,7 @@ type
     FSelectedServer: string;
     FIsNewServer: boolean;
     FNewServerNode: TTreeNode;
-    procedure PopulateCharsets;
+    procedure PopulateCharsets(AVersion: Word);
     procedure PopulateProtocols;
 
     procedure UnregisterServer(const AAlias: string);
@@ -170,7 +171,7 @@ begin
 
   // Comboboxen auf Default setzen
   cbProtocol.ItemIndex := 0;  // TCP
-  cbCharset.ItemIndex := DefaultFBCharacterSet;
+  cbCharset.ItemIndex := cbCharset.Items.IndexOf(fbcatalog.FBDefaultCharset);
 
   // Checkboxen zurücksetzen
   chkSavePassword.Checked := true;
@@ -260,7 +261,7 @@ begin
   if cbServerAlias.Items.Count > 0 then
     bbTestConnection.Enabled := true;
 
-  PopulateCharsets;
+  PopulateCharsets(fbcatalog.FB_6_0);
 end;
 
 { ============================================================
@@ -660,6 +661,11 @@ begin
     self.edtVersionMajor.Text := IntToStr(FServerSession.FBVersionMajor);
     self.edtVersionMinor.Text := IntToStr(FServerSession.FBVersionMinor);
     self.edtVersionString.Text := FServerSession.FBVersionString;
+
+    // Jetzt ist die Serverversion bekannt - Character-Set-Liste nachziehen
+    PopulateCharsets(
+      fbcatalog.FBVersionCode(FServerSession.FBVersionMajor,
+                              FServerSession.FBVersionMinor));
 
     bbReg.Enabled := true;
     MessageDlg(FServerSession.ErrorStr, mtInformation, [mbOK], 0);
@@ -1065,14 +1071,20 @@ end;
                mtInformation, [mbOK], 0);
   end;
 
-procedure TfmServerRegistry.PopulateCharsets;
+procedure TfmServerRegistry.PopulateCharsets(AVersion: Word);
 var
-  i: Integer;
+  Sel: string;
 begin
+  // Zentrale Quelle: common/fbcatalog.pas
+  Sel := cbCharset.Text;
   cbCharset.Items.Clear;
-  for i := Low(FBCharacterSets) to High(FBCharacterSets) do
-    cbCharset.Items.Add(FBCharacterSets[i]);
-  cbCharset.ItemIndex := DefaultFBCharacterSet; // UTF8
+  fbcatalog.GetCharacterSets(AVersion, cbCharset.Items);
+
+  // Auswahl beibehalten, sonst UTF8 vorbelegen
+  if (Sel <> '') and (cbCharset.Items.IndexOf(Sel) >= 0) then
+    cbCharset.ItemIndex := cbCharset.Items.IndexOf(Sel)
+  else
+    cbCharset.ItemIndex := cbCharset.Items.IndexOf(fbcatalog.FBDefaultCharset);
 end;
 
 procedure TfmServerRegistry.PopulateProtocols;

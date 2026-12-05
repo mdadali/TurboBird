@@ -83,7 +83,7 @@ var
 
 implementation
 
-uses Reg;
+uses Reg, fbcatalog;
 
 { TfmCreateDB }
 
@@ -148,11 +148,11 @@ end;
 
 procedure TfmCreateDB.FormCreate(Sender: TObject);
 begin
-  // Load available character sets. Because we are not connected to a server,
-  // we cannot retrieve the available charater sets.
-  // Perhaps this can be done through the Services API but not high priority
-  CbCharSet.Items.AddStrings(FBCharacterSets);
-  CbCharSet.ItemIndex:=DefaultFBCharacterSet;
+  // Character Sets kommen aus der zentralen Quelle (common/fbcatalog.pas).
+  // Hier ist noch kein Server gewaehlt, deshalb zunaechst der volle Satz -
+  // Init() schraenkt die Liste auf die Version des Zielservers ein.
+  fbcatalog.GetCharacterSets(fbcatalog.FB_6_0, CbCharSet.Items);
+  CbCharSet.ItemIndex := CbCharSet.Items.IndexOf(fbcatalog.FBDefaultCharset);
 end;
 
 { ============================================================
@@ -261,6 +261,15 @@ begin
   FPort := FServerRec.Port;
 
   edtServerVersion.Text := FServerRec.VersionString;
+
+  // Character-Set-Liste auf die Version des Zielservers einschraenken.
+  // Danach erst die gespeicherte Auswahl wiederherstellen.
+  CbCharSet.Items.Clear;
+  fbcatalog.GetCharacterSets(
+    fbcatalog.FBVersionCode(FServerRec.VersionMajor, FServerRec.VersionMinor),
+    CbCharSet.Items);
+  if CbCharSet.Items.Count > 0 then
+    CbCharSet.ItemIndex := CbCharSet.Items.IndexOf(fbcatalog.FBDefaultCharset);
 
   if Trim(FServerRec.Charset) <> '' then
     if cbCharset.Items.IndexOf(FServerRec.Charset) >= 0 then

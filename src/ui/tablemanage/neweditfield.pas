@@ -14,6 +14,7 @@ uses
   umessagedlg,
   turbocommon,
   fbcommon,
+  fbcatalog,
   fsimpleobjextractor,
   uthemeselector;
 
@@ -59,6 +60,7 @@ type
     procedure FormShow(Sender: TObject);
   private
     FDBIndex: Integer;
+    FServerVersion: Word;   // Major*10+Minor, siehe common/fbcatalog.pas
     FTableName: string;
     FFormMode: TFormMode;
     FExtractor: TSimpleObjExtractor;
@@ -71,6 +73,10 @@ type
     function FieldHasNullValues(const AFieldName: string): Boolean;
 
     function ExecuteSQL(const ASQL: string): Boolean;
+
+    { Baut aus den Steuerelementen eine Felddefinition. Liefert False, wenn
+      eine Eingabe ungueltig ist (dann hat die Routine bereits gemeldet). }
+    function BuildFieldDef(out AField: TFBFieldDef): Boolean;
   public
     OldFieldName: string;
     OldFieldType: string;
@@ -83,6 +89,12 @@ type
     OldCharacterSet: string;
     OldCollation: string;
     OldDescription: string;
+
+    { Offline-Modus: nichts ausfuehren, nur ResultField fuellen.
+      Wird beim Anlegen einer Tabelle benutzt (siehe TfmFields). }
+    OfflineMode: Boolean;
+    ResultOK:    Boolean;
+    ResultField: TFBFieldDef;
 
     procedure Init(dbIndex: Integer; TableName: string; FormMode: TFormMode; FieldName, FieldType, CharacterSet, Collation,
                    DefaultValue, Description: string; Size, Precision, Scale, Order: Integer;
@@ -184,6 +196,92 @@ begin
   end;
 end;
 
+{ Baut aus den Steuerelementen eine vollstaendige Felddefinition.
+  Spiegelt genau die Logik, die frueher direkt in bbAddClick stand - nur
+  ohne SQL und ohne Dialog, damit derselbe Editor auch beim Anlegen einer
+  Tabelle benutzt werden kann. }
+function TfmNewEditField.BuildFieldDef(out AField: TFBFieldDef): Boolean;
+var
+  BaseType, SizedType: string;
+begin
+  Result := False;
+  AField := Default(TFBFieldDef);
+
+  BaseType := Trim(cbType.Text);
+  if BaseType = '' then
+  begin
+    MsgError('Please select a data type.');
+    Exit;
+  end;
+
+  if Trim(edFieldName.Text) = '' then
+  begin
+    MsgError('Please enter a field name.');
+    Exit;
+  end;
+
+  AField.FieldName   := Trim(edFieldName.Text);
+  AField.BaseType    := BaseType;
+  AField.NotNull     := not cxAllowNull.Checked;
+  AField.Description := memoDescription.Text;
+
+  if BaseType = 'UUID' then
+  begin
+    // UUID ist ein CHAR(16) CHARACTER SET OCTETS - fest verdrahtet
+    AField.FieldType    := 'UUID';
+    AField.CharacterSet := '';
+    AField.Collation    := '';
+  end
+  else
+  begin
+    SizedType := BaseType;
+
+    if (BaseType = 'CHAR') or (BaseType = 'CSTRING') or (BaseType = 'VARCHAR') then
+    begin
+      SizedType     := SizedType + '(' + IntToStr(seSize.Value) + ')';
+      AField.Size   := seSize.Value;
+    end
+    else if (BaseType = 'DECIMAL') or (BaseType = 'NUMERIC') then
+    begin
+      SizedType       := SizedType + '(' + IntToStr(sePrecision.Value) + ',' +
+                                    IntToStr(seScale.Value) + ')';
+      AField.Precision := sePrecision.Value;
+      AField.Scale     := seScale.Value;
+    end;
+
+    AField.FieldType    := SizedType;
+    AField.CharacterSet := Trim(cbCharset.Text);
+    AField.Collation    := Trim(cbCollation.Text);
+  end;
+
+  // Default-Wert typgerecht formatieren (gleiche Regeln wie bisher)
+  if Trim(edDefault.Text) <> '' then
+  begin
+    try
+      if (BaseType = 'INTEGER') or (BaseType = 'SMALLINT') or (BaseType = 'BIGINT') then
+        AField.DefaultValue := IntToStr(StrToInt(edDefault.Text))
+      else if (BaseType = 'NUMERIC') or (BaseType = 'DECIMAL') or
+              (BaseType = 'FLOAT') or (BaseType = 'DOUBLE PRECISION') or
+              (BaseType = 'REAL') then
+        AField.DefaultValue := StringReplace(
+          FloatToStrF(StrToFloat(edDefault.Text), ffGeneral, 15, 0),
+          ',', '.', [rfReplaceAll])
+      else if (BaseType = 'CHAR') or (BaseType = 'VARCHAR') or (BaseType = 'CSTRING') then
+        AField.DefaultValue := QuotedStr(edDefault.Text)
+      else
+        AField.DefaultValue := Trim(edDefault.Text);
+    except
+      on E: Exception do
+      begin
+        MsgError('Invalid default value for field type "' + BaseType + '": ' + E.Message);
+        Exit;
+      end;
+    end;
+  end;
+
+  Result := True;
+end;
+
 procedure TfmNewEditField.bbAddClick(Sender: TObject);
 var
   Line, NewCharset, NewCollation, FieldDef, TempFieldName, BaseType: string;
@@ -194,6 +292,22 @@ var
   ServerVersionMajor: Word;
   DlgCaption: string;
 begin
+  // ------------------------------------------------------------------
+  // Offline-Modus (Tabelle wird gerade angelegt): nur die Definition
+  // bauen und zurueckgeben. Kein Confirm-Dialog, kein SQL - das CREATE
+  // TABLE bestaetigt und fuehrt der Aufrufer aus.
+  // ------------------------------------------------------------------
+  if OfflineMode then
+  begin
+    ResultOK := False;
+    if not BuildFieldDef(ResultField) then
+      Exit;
+
+    ResultOK    := True;
+    ModalResult := mrOK;
+    Exit;
+  end;
+
   if not Assigned(FExtractor) then
   begin
     MsgError('Extractor not initialized.');
@@ -517,7 +631,7 @@ begin
   // so update that whenever user changes character set
   Collations:= TStringList.Create;
   try
-    GetCollations(cbCharSet.Text,Collations);
+    fbcatalog.GetCollations(cbCharSet.Text, FServerVersion, Collations);
     cbCollation.Items.Assign(Collations);
     cbCollation.ItemIndex := 0;
 
@@ -547,9 +661,9 @@ end;
 
 procedure TfmNewEditField.FormCreate(Sender: TObject);
 begin
-  // Load available character sets
-  // todo: (low priority) character sets should be retrieved from current database server
-  CbCharSet.Items.AddStrings(FBCharacterSets);
+  // Vorlaeufig alle bekannten Character Sets; Init() schraenkt die Liste auf
+  // die tatsaechliche Serverversion des Ziels ein.
+  fbcatalog.GetCharacterSets(fbcatalog.FB_6_0, CbCharSet.Items);
   // Do not set a default value, but leave it empty, because specifying a charset
   // is not mandatory - it should only be done if the charset differs from the
   // db charset
@@ -637,6 +751,7 @@ procedure TfmNewEditField.Init(dbIndex: Integer; TableName: string;
 var
  DomainsList: TStringList;
 i: Integer;
+VerMajor, VerMinor: Word;
 begin
   fFormMode:= FormMode;
   seScale.MaxValue := Abs(Scale);
@@ -646,10 +761,20 @@ begin
   FDBIndex := dbIndex;
   FTableName := TableName;
 
-  // Typen laden — jetzt über den Extractor
+  // Serverversion des Ziels ermitteln - Typ- und Charset-Listen haengen davon ab
+  ParseFBVersionString(RegisteredDatabases[FDBIndex].RegRec.ServerVersionString,
+                       VerMajor, VerMinor);
+  FServerVersion := fbcatalog.FBVersionCode(VerMajor, VerMinor);
+
+  // Character-Set-Liste auf diese Version einschraenken
+  CbCharSet.Items.Clear;
+  fbcatalog.GetCharacterSets(FServerVersion, CbCharSet.Items);
+
+  // Typen laden - zentrale Quelle, danach die Domains des Servers anhaengen
   if Assigned(FExtractor) then
   begin
-    FExtractor.GetAllFieldTypes(cbType.Items);
+    cbType.Items.Clear;
+    fbcatalog.GetDataTypes(FServerVersion, cbType.Items);
 
     // var-Parameter brauchen echte Variable, keine Property
     DomainsList := TStringList.Create;

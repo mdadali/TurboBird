@@ -11,6 +11,7 @@ uses
   SysTables,
   turbocommon,
   fbcommon,
+  fbcatalog,
 
   fsimpleobjextractor,
 
@@ -677,7 +678,7 @@ begin
     ParseFBVersionString(
       RegisteredDatabases[FDestDBIndex].RegRec.ServerVersionString,
       AMajor, AMinor);
-    AVersion := AMajor * 10 + AMinor;
+    AVersion := fbcatalog.FBVersionCode(AMajor, AMinor);
 
     GetDataTypesByFBVersion(AVersion, SupportedTypes);
 

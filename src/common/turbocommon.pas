@@ -894,8 +894,8 @@ function FBTypeToTreeViewType(AType: TObjectType): TTreeViewObjectType;
 function TreeViewTypeToFBType(AType: TTreeViewObjectType): TObjectType;
 
 
-// Retrieve available collations for specified Characterset into Collations
-function GetCollations(const Characterset: string; var Collations: TStringList): boolean;
+// Collations kommen aus common/fbcatalog.pas:
+//   fbcatalog.GetCollations(ACharset, AVersion, AList)
 
 // Given field retrieval query in FieldQuery, return field type and size.
 // Includes support for field types that are domains and arrays
@@ -7367,24 +7367,6 @@ begin
     else
       Result := Text;
   end;
-end;
-
-function GetCollations(const Characterset: string; var Collations: TStringList): boolean;
-var
-  i: integer;
-begin
-  result:= false;
-  Collations.Clear;
-  Collations.BeginUpdate;
-  for i:= low(FBCollations) to high(FBCollations) do
-  begin
-    if FBCollations[i,1]=Characterset then
-    begin
-      Collations.Add(FBCollations[i,0]);
-    end;
-  end;
-  Collations.EndUpdate;
-  result:= true;
 end;
 
 procedure SetTransactionIsolation(Params: TStrings);

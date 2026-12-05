@@ -103,20 +103,15 @@ type
 
     function GetDBUsers(dbIndex: Integer; ObjectName: string = ''): string;
     function GetDBObjectsForPermissions(dbIndex: Integer; AObjectType: Integer = -1): string;
-    function GetUserObjects(dbIndex: Integer; UserName: string; AObjectType: Integer = -1): string;
     // Get permissions that specified user has for indicated object
     function GetObjectUserPermission(dbIndex: Integer; ObjectName, UserName: string; var ObjType: Integer): string;
     function GetAllUserPermissions(dbIndex: Integer; const UserName: string): TDataSet;
 
     // Add field types into List
     procedure GetBasicTypes(List: TStrings; dbIndex: integer);
-    procedure GetExtendedTypes(List: TStrings; dbIndex: integer);
-    procedure GetAllTypes(List: TStrings; dbIndex: integer);
 
     // Gets domain types; used in addition to basic types for GUI selections
     procedure GetDomainTypes(dbIndex: Integer; List: TStrings);
-    function GetDefaultTypeSize(dbIndex: Integer; TypeName: string): Integer;
-    function GetDomainTypeSize(dbIndex: Integer; DomainTypeName: string): Integer;
 
     // Gets details of field for given database/table/field
     function GetFieldInfo(dbIndex: Integer; TableName, FieldName: string;
@@ -157,20 +152,6 @@ var
 implementation
 
 uses Main, turbocommon, topologicalsort;
-
-function DecToBin(Dec, Len: Byte): string;
-var
-  Temp: string;
-  i: byte;
-begin
-  Temp:= '';
-  for i:= 1 to Len do
-  begin
-    Temp:= Char((Dec mod 2) + 48) + Temp;
-    Dec:= Dec shr 1;
-  end;
-  Result:= Temp;
-end;
 
 { TdmSysTables }
 
@@ -503,19 +484,6 @@ begin
     TopSort.Sort(ObjectList);
   finally
     TopSort.Free;
-  end;
-end;
-
-procedure AddBodyToList(const Body: string; List: TStrings);
-var
-  SL: TStringList;
-begin
-  SL := TStringList.Create;
-  try
-    SL.Text := Body;
-    List.AddStrings(SL);
-  finally
-    SL.Free;
   end;
 end;
 
@@ -1242,31 +1210,6 @@ end;
 
 (************  Get Users Objects ************)
 
-function TdmSysTables.GetUserObjects(dbIndex: Integer; UserName: string; AObjectType: Integer = -1): string;
-begin
-  Init(dbIndex);
-  sqQuery.Close;
-  sqQuery.SQL.Text:= 'select distinct RDB$Relation_Name, RDB$Grant_Option from RDB$USER_PRIVILEGES  ' +
-    'where RDB$User = ''' + UserName + ''' ';
-  if AObjectType <> -1 then
-    sqQuery.SQL.Add(' and RDB$Object_Type = ' + IntToStr(AObjectType));
-  sqQuery.SQL.Add(' order by RDB$Object_Type');
-  if not sqQuery.Transaction.InTransaction then
-    sqQuery.Transaction.StartTransaction;
-  Result:= '';
-  while not sqQuery.EOF do
-  begin
-    if sqQuery.FieldByName('RDB$Grant_Option').AsInteger <> 0 then
-      Result:= Result + '<G>';
-    Result:= Result + Trim(sqQuery.Fields[0].Text);
-
-    sqQuery.Next;
-    if not sqQuery.EOF then
-      Result:= Result + ',';
-  end;
-  sqQuery.Close;
-end;
-
 (************  Get Object User permission ************)
 
 function TdmSysTables.GetObjectUserPermission(dbIndex: Integer; ObjectName, UserName: string; var ObjType: Integer): string;
@@ -1322,35 +1265,6 @@ begin
   sqQuery.Close;
 end;
 
-{function TdmSysTables.GetAllUserPermissions(dbIndex: Integer; const UserName: string): TDataSet;
-begin
-  Init(dbIndex);
-
-  if FBVersionMajor < 3 then
-  begin
-    {sqQuery.SQL.Text :=
-      'SELECT RDB$RELATION_NAME, RDB$OBJECT_TYPE, RDB$PRIVILEGE, RDB$GRANT_OPTION ' +
-      'FROM RDB$USER_PRIVILEGES ' +
-      'WHERE RDB$USER = :UserName';}
-    sqQuery.SQL.Text :=
-          'SELECT RDB$RELATION_NAME, RDB$OBJECT_TYPE, RDB$PRIVILEGE, RDB$GRANT_OPTION ' +
-          'FROM RDB$USER_PRIVILEGES ' +
-          'WHERE RDB$RELATION_NAME <> ' + QuotedStr('DUMMYROLE') + ' AND RDB$USER = ' + QuotedStr(UserName);
-  end else
-  begin
-    sqQuery.SQL.Text :=
-      'SELECT RDB$RELATION_NAME, RDB$OBJECT_TYPE, RDB$PRIVILEGE, RDB$GRANT_OPTION ' +
-      'FROM RDB$USER_PRIVILEGES ' +
-      'WHERE RDB$USER = ' + QuotedStr(UserName) + ' AND RDB$USER_TYPE IN (8, 13)';
-  end;
-
-  //sqQuery.Params[0].AsString := UserName;
-  if not sqQuery.Transaction.InTransaction then
-    sqQuery.Transaction.StartTransaction;
-  sqQuery.Open;
-  Result := sqQuery;
-end;}
-
 function TdmSysTables.GetAllUserPermissions(dbIndex: Integer; const UserName: string): TDataSet;
 var  ServerVersionMajor: word;
 begin
@@ -1383,88 +1297,6 @@ begin
 end;
 
 //newlib
-{procedure TdmSysTables.GetBasicTypes(List: TStrings);
-begin
-  List.CommaText:= List.CommaText +
-    'SMALLINT,INTEGER,BIGINT,VARCHAR,'+
-    'FLOAT,"DOUBLE PRECISION",DECIMAL,NUMERIC,'+
-    'CHAR,DATE,TIME,' +
-    'TIMESTAMP,CSTRING,D_FLOAT,QUAD,BLOB';
-end;
-}
-procedure CleanFirebirdTypeList(AList: TStrings);
-var
-  i: Integer;
-  TypeName: string;
-begin
-  //AList.SaveToFile(ExtractFilePath(Application.ExeName) + 'FBDataTypes_Before');
-  for i := AList.Count - 1 downto  0 do
-  begin
-    TypeName := Trim(UpperCase(AList[i]));
-
-    // === Gültige Typen – ggf. normalisieren ===
-    if TypeName = 'VARYING' then
-      AList[i] := 'VARCHAR'
-
-    else if TypeName = 'TEXT' then
-      AList[i] := 'BLOB SUB_TYPE TEXT'
-
-    else if TypeName = 'DOUBLE' then
-      AList[i] := 'DOUBLE PRECISION'
-
-    else if (TypeName = 'BLOB') or
-            (TypeName = 'BOOLEAN') or
-            (TypeName = 'DATE') or
-            (TypeName = 'DECFLOAT(16)') or
-            (TypeName = 'DECFLOAT(34)') or
-            (TypeName = 'DOUBLE PRECISION') or
-            (TypeName = 'FLOAT') or
-            (TypeName = 'INT128') or
-            (TypeName = 'TIME') or
-            (TypeName = 'TIME WITH TIME ZONE') or
-            (TypeName = 'TIMESTAMP') or
-            (TypeName = 'TIMESTAMP WITH TIME ZONE') or
-            (TypeName = 'DECIMAL') or
-            (TypeName = 'NUMERIC') or
-            (TypeName = 'CHAR') or
-            (TypeName = 'UUID') or
-            (TypeName = 'VARCHAR') then
-       // gültiger Typ – keine Änderung
-
-    // === Interne/veraltete Typen – behalten, aber ggf. markieren oder ignorieren ===
-    else if (TypeName = 'CSTRING') or
-            (TypeName = 'BLOB_ID') or
-            (TypeName = 'QUAD') then
-    begin
-      // Belassen – könnten später als Legacy erkannt werden
-      // Optional: AList[i] := TypeName + ' {legacy}';
-      AList.Delete(i);
-    end
-
-    else if (TypeName = 'LONG') then
-      AList[i] := 'INTEGER'
-    else if (TypeName = 'SHORT') then
-      AList[i] := 'SMALLINT'
-   else if (TypeName = 'INT64') then
-     AList[i] := 'BIGINT'
-
-    else if (TypeName = '') or
-            (TypeName.StartsWith('MON$')) or
-            (TypeName.StartsWith('SEC$')) then
-    begin
-      // Leer oder Systemobjekte – typischerweise ignorieren
-      // Optional: AList[i] := '<IGNORED>';
-    end
-
-    else
-    begin
-      // Unbekannt – ggf. loggen oder markieren
-      // Optional: AList[i] := TypeName + ' {unknown}';
-    end;
-  end;
-  //Types_After');
-end;
-
 procedure TdmSysTables.GetBasicTypes(List: TStrings; dbIndex: integer);
 begin
   init(dbIndex);
@@ -1501,96 +1333,6 @@ begin
       sqQuery.Next;
     end;
   finally
-    //ibcDatabase.Connected := false;
-    //List.SaveToFile('types.txt');
-    //CleanFirebirdTypeList(List);
-  end;
-end;
-
-procedure TdmSysTables.GetExtendedTypes(List: TStrings; dbIndex: integer);
-var
-  HasDecimal, HasNumeric, HasChar, HasUUID: Boolean;
-begin
-  init(dbIndex);
-
-  List.Clear;
-  try
-    if sqQuery.Active then
-      sqQuery.Close;
-    if stTrans.InTransaction then
-      stTrans.Rollback;
-
-    // DECIMAL / NUMERIC
-    sqQuery.SQL.Text :=
-      'SELECT DISTINCT RDB$FIELD_PRECISION ' +
-      'FROM RDB$FIELDS ' +
-      'WHERE RDB$FIELD_PRECISION IS NOT NULL AND RDB$FIELD_PRECISION > 0';
-    if not sqQuery.Transaction.InTransaction then
-      sqQuery.Transaction.StartTransaction;
-    sqQuery.Open;
-    HasDecimal := (sqQuery.RecordCount > 0);
-    HasNumeric := HasDecimal;
-    sqQuery.Close;
-
-    // CHAR
-    sqQuery.SQL.Text :=
-      'SELECT 1 FROM RDB$FIELDS WHERE RDB$FIELD_TYPE = 14 ROWS 1';
-    if not sqQuery.Transaction.InTransaction then
-      sqQuery.Transaction.StartTransaction;
-    sqQuery.Open;
-    HasChar := (sqQuery.RecordCount > 0);
-    sqQuery.Close;
-
-    // UUID
-    sqQuery.SQL.Text :=
-      'SELECT 1 FROM RDB$FIELDS ' +
-      'WHERE RDB$FIELD_TYPE = 14 ' + // CHAR
-      'AND RDB$FIELD_LENGTH = 63 ' +
-      'AND RDB$CHARACTER_SET_ID = 1 ' + // 1 = OCTETS
-      'ROWS 1';
-    if not sqQuery.Transaction.InTransaction then
-      sqQuery.Transaction.StartTransaction;
-    sqQuery.Open;
-    HasUUID := (sqQuery.RecordCount > 0);
-    sqQuery.Close;
-
-    if HasDecimal then List.Add('DECIMAL');
-    if HasNumeric then List.Add('NUMERIC');
-    if HasChar then List.Add('CHAR');
-    if HasUUID then List.Add('UUID');
-  finally
-  end;
-end;
-
-procedure TdmSysTables.GetAllTypes(List: TStrings; dbIndex: integer);
-var
-  BasicList, ExtendedList: TStringList;
-  i: Integer;
-  ServerVersionMajor: word;
-begin
-  List.Clear;
-
-  BasicList := TStringList.Create;
-  ExtendedList := TStringList.Create;
-  try
-    GetBasicTypes(BasicList, dbIndex);
-    GetExtendedTypes(ExtendedList, dbIndex);
-
-    // Beide Listen zusammenführen
-    for i := 0 to BasicList.Count - 1 do
-      if List.IndexOf(BasicList[i]) = -1 then
-        List.Add(BasicList[i]);
-
-    for i := 0 to ExtendedList.Count - 1 do
-      if List.IndexOf(ExtendedList[i]) = -1 then
-        List.Add(ExtendedList[i]);
-
-  finally
-
-    BasicList.Free;
-    ExtendedList.Free;
-    CleanFirebirdTypeList(List);
-
   end;
 end;
 
@@ -1599,58 +1341,6 @@ var
   Count: Integer;
 begin
   List.CommaText:= List.CommaText + ',' + GetDBObjectNames(dbIndex, otDomains, Count);
-end;
-
-function TdmSysTables.GetDefaultTypeSize(dbIndex: Integer; TypeName: string): Integer;
-begin
-  TypeName:= LowerCase(TypeName);
-  if TypeName = 'varchar' then
-    Result:= 50
-  else
-  if TypeName = 'char' then
-    Result:= 20
-  else
-  if TypeName = 'smallint' then
-    Result:= 2
-  else
-  if TypeName = 'integer' then
-    Result:= 4
-  else
-  if TypeName = 'bigint' then
-    Result:= 8
-  else
-  if TypeName = 'int128' then //newlib
-    Result:= 16
-  else
-  if TypeName = 'float' then
-    Result:= 4
-  else
-  if TypeName = 'timestamp' then
-    Result:= 8
-  else
-  if TypeName = 'timestamp with time zone' then //newlib
-    Result:= 10
-  else
-  if TypeName = 'date' then
-    Result:= 4
-  else
-  if TypeName = 'time' then
-    Result:= 4
-  else
-  if TypeName = 'time with time zone' then  //newlib
-    Result:= 6
-  else
-  if TypeName = 'double precision' then
-    Result:= 8
-  else
-    Result:= GetDomainTypeSize(dbIndex, TypeName);
-end;
-
-function TdmSysTables.GetDomainTypeSize(dbIndex: Integer; DomainTypeName: string): Integer;
-var
-  DomainType, DefaultValue, CheckConstraint, CharacterSet, Collation: string;
-begin
-  GetDomainInfo(dbIndex, DomainTypeName, DomainType, Result, DefaultValue, CheckConstraint, CharacterSet, Collation);
 end;
 
 
@@ -1899,37 +1589,6 @@ begin
   end;
   sqQuery.Close
 end;
-
-{function TdmSysTables.GetAllIndices(dbIndex: Integer; List, TablesList: TStringList): Boolean;
-const
-  SQL = 'SELECT * FROM RDB$INDICES ' +
-    'WHERE RDB$FOREIGN_KEY IS NULL ' +
-    'and RDB$system_flag = 0';
-begin
-  Init(dbIndex);
-  sqQuery.Close;
-  sqQuery.SQL.Text:= SQL;
-  if not sqQuery.Transaction.InTransaction then
-    sqQuery.Transaction.StartTransaction;
-  sqQuery.Open;
-  //Result:= sqQuery.RecordCount > 0;
-  Result:= not sqQuery.IsEmpty;
-  List.Clear;
-  if TablesList <> nil then
-    TablesList.Clear;
-  with sqQuery do
-  if Result then
-  begin
-    while not Eof do
-    begin
-      List.Add(Trim(Fields[0].AsString));
-      if TablesList <> nil then
-        TablesList.Add(Trim(FieldByName('RDB$Relation_Name').AsString));
-      Next;
-    end;
-  end;
-  sqQuery.Close
-end;}
 
 function TdmSysTables.GetAllIndices(
   dbIndex: Integer;

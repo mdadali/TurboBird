@@ -7,20 +7,21 @@ unit uGenSQLFromCSVDataset;
 
   Generiert ein CREATE TABLE-Skript aus den Daten eines TDataSet.
 
-  Firebird-Version wird über AFBVersionMajor gesteuert:
-    1  = FB 1.0    (kein BIGINT)
+  Firebird-Version wird über AFBVersionMajor gesteuert. Erwartet wird der
+  projektweit einheitliche Code Major*10+Minor (siehe common/fbcatalog.pas):
+    10 = FB 1.0    (kein BIGINT)
     15 = FB 1.5    (+ BIGINT)
-    2  = FB 2.0
+    20 = FB 2.0
     25 = FB 2.5
-    3  = FB 3.0    (+ BOOLEAN)
-    4  = FB 4.0    (+ INT128, DECFLOAT, TIME/TIMESTAMP WITH TIME ZONE, DECIMAL(38))
-    5  = FB 5.0    (wie 4.0)
-    6  = FB 6.0    (wie 4.0)
+    30 = FB 3.0    (+ BOOLEAN)
+    40 = FB 4.0    (+ INT128, DECFLOAT, TIME/TIMESTAMP WITH TIME ZONE, DECIMAL(38))
+    50 = FB 5.0    (wie 4.0)
+    60 = FB 6.0    (wie 4.0)
+
+  Aus Kompatibilitaet akzeptiert NormalizeToVersionCode auch eine reine
+  Major-Angabe (5, 6) oder einen Major*100-Wert (600).
 
   Der Parameter AFBVersionMajor MUSS > 0 sein, sonst Exception.
-  Wird ServerVersionMajor (= 6) direkt übergeben, funktioniert es.
-  Wird Major*10+Minor (= 60) übergeben, funktioniert es auch (wird
-  intern auf Major normalisiert).
 
   Sampling: Es werden max. CSV_ANALYZE_ROWS Zeilen analysiert.
   Bei mehr Zeilen wird eine Sicherheits-Margin angewandt
@@ -104,7 +105,7 @@ function TryParseDateTimeEx(const S: string; out DT: TDateTime): Boolean;
 implementation
 
 uses
-  StrUtils, Math, turbocommon;
+  StrUtils, Math, turbocommon, fbcatalog;
 
 // ================================================================
 //  Versions-Normalisierung
@@ -113,61 +114,65 @@ uses
 { Normalisiert Version auf Major-only.
   Unterstützt: 1, 15, 2, 25, 3, 30, 4, 40, 5, 50, 6, 60, 600
   Ausgabe:     1,  1, 2,  2, 3,  3, 4,  4, 5,  5, 6,  6,   6 }
-function NormalizeToMajor(AVersion: Integer): Integer;
+{ Normalisiert eine beliebige uebergebene Versionsangabe auf den
+  projektweit einheitlichen Code (Major*10+Minor, siehe common/fbcatalog.pas).
+
+  Akzeptiert wird:
+      60 / 50 / 25 ...  = schon ein Code        -> unveraendert
+      6  / 5  / 2   ...  = nur Major              -> Major*10
+      600              = Major*100 (Altbestand)  -> Major*10
+  Ausgabe: fbcatalog.FBVersionUnknown bei <= 0. }
+function NormalizeToVersionCode(AVersion: Integer): Word;
 begin
   if AVersion <= 0 then
-    Exit(0);
+    Exit(fbcatalog.FBVersionUnknown);
 
   if AVersion >= 100 then
-    Result := AVersion div 100      // 600 → 6
+    Result := Word((AVersion div 100) * 10)
   else if AVersion >= 10 then
-    Result := AVersion div 10       // 60 → 6, 25 → 2
+    Result := Word(AVersion)
   else
-    Result := AVersion;             // 6 → 6, 2 → 2
-
-  if Result < 1 then
-    Result := 1;
-  if Result > 6 then
-    Result := 6;
+    Result := Word(AVersion * 10);
 end;
 
+{ Versionsvergleich. BEIDE Argumente werden normalisiert, damit
+  IsFBVersionAtLeast(v, 2) weiterhin "ab Firebird 2.0" bedeutet und
+  FBVersionHasBigInt mit 15 korrekt "ab Firebird 1.5" prueft. }
 function IsFBVersionAtLeast(AVersion, AMinimum: Integer): Boolean;
-var
-  NormVersion, NormMinimum: Integer;
 begin
-  NormVersion := NormalizeToMajor(AVersion);
-  NormMinimum := NormalizeToMajor(AMinimum);
-  Result := NormVersion >= NormMinimum;
+  Result := fbcatalog.FBVersionAtLeast(NormalizeToVersionCode(AVersion),
+                                       NormalizeToVersionCode(AMinimum));
 end;
 
 function FBVersionHasBoolean(AVersion: Integer): Boolean;
 begin
-  Result := IsFBVersionAtLeast(AVersion, 3);
+  Result := IsFBVersionAtLeast(AVersion, fbcatalog.FB_3_0);
 end;
 
 function FBVersionHasBigInt(AVersion: Integer): Boolean;
 begin
-  Result := IsFBVersionAtLeast(AVersion, 15);
+  // BIGINT gibt es ab Firebird 1.5.
+  Result := IsFBVersionAtLeast(AVersion, fbcatalog.FB_1_5);
 end;
 
 function FBVersionHasInt128(AVersion: Integer): Boolean;
 begin
-  Result := IsFBVersionAtLeast(AVersion, 4);
+  Result := IsFBVersionAtLeast(AVersion, fbcatalog.FB_4_0);
 end;
 
 function FBVersionHasTimeTZ(AVersion: Integer): Boolean;
 begin
-  Result := IsFBVersionAtLeast(AVersion, 4);
+  Result := IsFBVersionAtLeast(AVersion, fbcatalog.FB_4_0);
 end;
 
 function FBVersionHasTimestampTZ(AVersion: Integer): Boolean;
 begin
-  Result := IsFBVersionAtLeast(AVersion, 4);
+  Result := IsFBVersionAtLeast(AVersion, fbcatalog.FB_4_0);
 end;
 
 function FBVersionHasDecimal38(AVersion: Integer): Boolean;
 begin
-  Result := IsFBVersionAtLeast(AVersion, 4);
+  Result := IsFBVersionAtLeast(AVersion, fbcatalog.FB_4_0);
 end;
 
 // ================================================================

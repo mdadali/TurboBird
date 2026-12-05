@@ -1,18 +1,18 @@
 object fmTableManage: TfmTableManage
-  Left = 1116
+  Left = 429
   Height = 598
-  Top = 324
+  Top = 185
   Width = 1412
   Anchors = [akTop, akLeft, akRight]
   Caption = 'Table Management'
   ClientHeight = 598
   ClientWidth = 1412
   KeyPreview = True
+  Position = poScreenCenter
+  LCLVersion = '4.8.0.0'
   OnClose = FormClose
   OnKeyDown = FormKeyDown
   OnShow = FormShow
-  Position = poScreenCenter
-  LCLVersion = '2.2.6.0'
   object PageControl1: TPageControl
     Left = 5
     Height = 476
@@ -81,8 +81,8 @@ object fmTableManage: TfmTableManage
       Width = 115
       Anchors = [akLeft, akBottom]
       Caption = 'Close'
-      OnClick = btnCloseClick
       TabOrder = 0
+      OnClick = btnCloseClick
     end
   end
   object pnlTop: TPanel
@@ -103,12 +103,38 @@ object fmTableManage: TfmTableManage
       ParentColor = False
     end
     object edtTableName: TEdit
-      Left = 128
+      Left = 152
       Height = 32
       Top = 16
       Width = 328
-      OnChange = edtTableNameChange
       TabOrder = 0
+      OnChange = edtTableNameChange
+    end
+    object btnCreateTable: TButton
+      Left = 496
+      Height = 25
+      Top = 17
+      Width = 120
+      Caption = 'Create Table'
+      TabOrder = 1
+      OnClick = btnCreateTableClick
+    end
+    object lbHint: TLabel
+      Left = 976
+      Height = 18
+      Top = 24
+      Width = 36
+      Caption = 'lbHint'
+      Font.Style = [fsItalic]
+      ParentFont = False
+    end
+    object cxCreateGen: TCheckBox
+      Left = 632
+      Height = 22
+      Top = 20
+      Width = 303
+      Caption = 'Create Auto increment Generator and Trigger'
+      TabOrder = 2
     end
   end
   object ImageList1: TImageList

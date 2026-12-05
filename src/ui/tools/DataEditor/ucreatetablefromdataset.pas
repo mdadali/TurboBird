@@ -8,7 +8,7 @@ uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
   ComCtrls, CheckLst, Grids, DB, Math, DateUtils,
   IBDatabase, IBQuery, IBXScript,
-  turbocommon, fbcommon,
+  turbocommon, fbcommon, fbcatalog,
   uGenSQLFromCSVDataset,
   uthemeselector,
   uReport,
@@ -296,11 +296,12 @@ begin
   ParseFBVersionString(
     RegisteredDatabases[DBIndex].RegRec.ServerVersionString,
     AMajor, AMinor);
-  AVersion := AMajor * 10 + AMinor;
+  AVersion := fbcatalog.FBVersionCode(AMajor, AMinor);
 
+  // Zentrale Quelle: common/fbcatalog.pas
   TypeList := TStringList.Create;
   try
-    GetDataTypesByFBVersion(AVersion, TypeList);
+    fbcatalog.GetDataTypes(AVersion, TypeList);
     if TypeList.Count = 0 then
     begin
       StatusBar1.SimpleText :=
@@ -310,8 +311,8 @@ begin
     end;
     sgFields.Columns[2].PickList.Assign(TypeList);
     StatusBar1.SimpleText :=
-      'Data types for Firebird ' + IntToStr(AMajor) + '.' +
-      IntToStr(AMinor) + ' (' + IntToStr(TypeList.Count) + ' types)';
+      fbcatalog.FBVersionCaption(AVersion) + ': ' +
+      IntToStr(TypeList.Count) + ' data types available.';
   finally
     TypeList.Free;
   end;
@@ -397,6 +398,7 @@ procedure TfrmCreateTableFromDataSet.LoadFieldList;
 var
   Gen: TGenSQLFromCSVDataset;
   DBIndex, AVersion, i: Integer;
+  VerMajor, VerMinor: Word;
   BaseType: string;
   Size: Integer;
   HintText: string;
@@ -415,9 +417,12 @@ begin
     Exit;
   end;
 
-  // Firebird-Version der Ziel-DB
-  AVersion := RegisteredDatabases[DBIndex].RegRec.ServerVersionMajor;
-  if AVersion = 0 then
+  // Firebird-Version der Ziel-DB (Major*10+Minor, siehe common/fbcatalog.pas)
+  ParseFBVersionString(
+    RegisteredDatabases[DBIndex].RegRec.ServerVersionString,
+    VerMajor, VerMinor);
+  AVersion := fbcatalog.FBVersionCode(VerMajor, VerMinor);
+  if AVersion = fbcatalog.FBVersionUnknown then
   begin
     SetLength(FFields, 0);
     chkLstFields.Clear;

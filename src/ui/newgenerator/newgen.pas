@@ -89,19 +89,17 @@ begin
         MessageDlg('You should select a table and a field', mtError, [mbOk], 0)
       else
       begin
-        // Versions-Weiche: FB 1.5 nutzt "FOR table", FB 2.0+ nutzt "ON table"
-        if RegisteredDatabases[FDBIndex].RegRec.ServerVersionMajor < 2 then
-        begin
-          List.Add('CREATE TRIGGER ' + TriggerName + ' FOR ' + TableName);
-          List.Add('ACTIVE BEFORE INSERT POSITION 0');
-        end
-        else
-        begin
-          List.Add('CREATE TRIGGER ' + TriggerName);
-          List.Add('ACTIVE BEFORE INSERT');
-          List.Add('ON ' + TableName);
-          List.Add('POSITION 0');
-        end;
+        // Eine Schreibweise fuer alle Versionen: die FOR-Form.
+        //   FB 1.x    : die einzige gueltige Form
+        //   FB 2.x/3.x: weiterhin akzeptiert (ON waere die neue Form)
+        //   FB 4.x/5/6: ebenfalls akzeptiert
+        //
+        // Wichtig: Firebird 3 kennt die POSITION-Klausel im Trigger-Kopf NICHT,
+        // sie kam erst mit Firebird 4. Nur die FOR-Form akzeptiert sie dort -
+        // die frueher benutzte ON-Form scheiterte auf FB 3 mit
+        // "Token unknown - POSITION".
+        List.Add('CREATE TRIGGER ' + TriggerName + ' FOR ' + TableName);
+        List.Add('ACTIVE BEFORE INSERT POSITION 0');
 
         List.Add('AS');
         List.Add('BEGIN');

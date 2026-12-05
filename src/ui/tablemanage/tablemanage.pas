@@ -33,9 +33,12 @@ type
 
   TfmTableManage = class(TForm)
     btnClose: TButton;
+    btnCreateTable: TButton;
+    cxCreateGen: TCheckBox;
     edtTableName: TEdit;
     ImageList2: TImageList;
     ImageList1: TImageList;
+    lbHint: TLabel;
     lbTableName: TLabel;
     PageControl1: TPageControl;
     pnlTop: TPanel;
@@ -51,6 +54,7 @@ type
     tsForeignKeys: TTabSheet;
     tsFields: TTabSheet;
     procedure btnCloseClick(Sender: TObject);
+    procedure btnCreateTableClick(Sender: TObject);
     procedure edtTableNameChange(Sender: TObject);
     procedure FormClose(Sender: TObject; var CloseAction: TCloseAction);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -304,6 +308,18 @@ begin
       begin
         Caption := 'New Table';
 
+        // Knopf, Auto-Increment-Option und Hinweis sind nur vor dem
+        // Speichern sinnvoll.
+        if Assigned(btnCreateTable) then
+          btnCreateTable.Visible := True;
+        if Assigned(cxCreateGen) then
+          cxCreateGen.Visible := True;
+        if Assigned(lbHint) then
+        begin
+          lbHint.Caption := 'The other tabs appear once the table is created.';
+          lbHint.Visible := True;
+        end;
+
         if Assigned(pnlTop) then
           pnlTop.Visible := True;
         if Assigned(lbTableName) then
@@ -342,6 +358,14 @@ begin
         else
           Caption := 'Table Management';
 
+        // Nichts mehr zu erstellen - die Tabelle existiert
+        if Assigned(btnCreateTable) then
+          btnCreateTable.Visible := False;
+        if Assigned(cxCreateGen) then
+          cxCreateGen.Visible := False;
+        if Assigned(lbHint) then
+          lbHint.Visible := False;
+
         if Assigned(pnlTop) then
           pnlTop.Visible := True;
         if Assigned(lbTableName) then
@@ -368,6 +392,16 @@ begin
         tsPermissions.TabVisible        := True;
       end;
   end;
+end;
+
+procedure TfmTableManage.btnCreateTableClick(Sender: TObject);
+begin
+  // Knopf und Auto-Increment-Option gehoeren zum Container, die Arbeit macht
+  // die Felder-Maske - sie kennt den Entwurf (FFields).
+  if not Assigned(fmFields) then
+    Exit;
+
+  fmFields.CreateTable(Assigned(cxCreateGen) and cxCreateGen.Checked);
 end;
 
 procedure TfmTableManage.btnCloseClick(Sender: TObject);

@@ -14,6 +14,7 @@ uses
   SysTables,
   turbocommon,
   fbcommon,
+  fbcatalog,
   fsimpleobjextractor,
   uthemeselector,
   confirm_query;
@@ -40,24 +41,35 @@ uses
 
   private
     FDBIndex: Integer;
+    FServerVersion: Word;   // Major*10+Minor, siehe common/fbcatalog.pas
     FTableName: string;
     FNodeInfos: TPNodeInfos;
     FExtractor: TSimpleObjExtractor;
     FConstraintName: string;
     FMode: TTableManageMode;
 
+    { Die Felder, die die Maske gerade zeigt.
+      Edit-Phase:   aus der Datenbank gelesen (FillFields).
+      Create-Phase: der Entwurf des Anwenders, noch ohne Tabelle.
+      In BEIDEN Phasen ist das die einzige Datenquelle des Gitters -
+      das Gitter ist nie Datenspeicher, immer nur Anzeige. }
+    FFields: TFBFieldDefArray;
+
     FOnTableCreated: TTableCreatedEvent;
 
- // Create-Mode Steuerelemente (werden zur Laufzeit erzeugt)
-    cxCreateGen: TCheckBox;
-    bbCreateScript: TBitBtn;
+    // "Create Table", die Auto-Increment-Option und der Hinweis auf die
+    // weiteren Tabs liegen im Container (TfmTableManage.pnlTop).
 
     procedure ApplyFieldsMode;
-    procedure EnsureCreateControls;
-    procedure FreeCreateControls;
-    function  ValidateCreate: Boolean;
+    { Schreibt FFields ins Gitter - der einzige Pfad, der das Gitter fuellt. }
+    procedure RenderFields;
+    { Oeffnet den Feld-Editor. AIsNew haengt ein Feld an, sonst wird
+      FFields[ARow] ersetzt. Liefert True, wenn sich etwas geaendert hat. }
+    function  EditFieldInEditor(ARow: Integer; AIsNew: Boolean): Boolean;
+    { Klick auf die P-Key-Spalte (nur Create-Phase). }
+    procedure sgFieldsClick(Sender: TObject);
+    function  ValidateCreate(ACreateGenerator: Boolean): Boolean;
     function  GenerateCreateSQL(var KeyField, GeneratorName: string): string;
-    procedure bbCreateScriptClick(Sender: TObject);
 
     function ExtractTableNameFromCreateSQL(const ASQL: string): string;
 
@@ -68,6 +80,11 @@ uses
                    Mode: TTableManageMode = tmmEdit);
     procedure SetMode(AMode: TTableManageMode);
     procedure FillFields;
+
+    { Erzeugt die Tabelle aus dem Entwurf. Wird vom Container ausgeloest
+      (TfmTableManage.btnCreateTableClick). ACreateGenerator entspricht der
+      Checkbox im Container - die Maske kennt sie nicht mehr selbst. }
+    procedure CreateTable(ACreateGenerator: Boolean);
 
     procedure UpdateTableName(const AName: string);
 
@@ -85,8 +102,16 @@ uses Main,  NewEditField;
 procedure TfmFields.Init(ADBIndex: Integer; const ATableName: string;
   ANodeInfos: TPNodeInfos; AExtractor: TSimpleObjExtractor;
   Mode: TTableManageMode);
+var
+  VerMajor, VerMinor: Word;
 begin
   FDBIndex   := ADBIndex;
+
+  // Serverversion des Ziels - die Typ-Liste haengt davon ab
+  ParseFBVersionString(RegisteredDatabases[FDBIndex].RegRec.ServerVersionString,
+                       VerMajor, VerMinor);
+  FServerVersion := fbcatalog.FBVersionCode(VerMajor, VerMinor);
+
   FTableName := ATableName;
   FNodeInfos := ANodeInfos;
   FExtractor := AExtractor;
@@ -96,6 +121,9 @@ begin
     Caption := 'Fields: ' + FTableName
   else
     Caption := 'Define Fields';
+
+  // P-Key-Spalte ist im Entwurf klickbar; das Gitter selbst bleibt read-only
+  sgFields.OnClick := @sgFieldsClick;
 
   ApplyFieldsMode;
 end;
@@ -110,120 +138,126 @@ begin
 end;
 
 procedure TfmFields.ApplyFieldsMode;
-var
-  i: Integer;
 begin
-  EnsureCreateControls;
+  // ------------------------------------------------------------------
+  // Gemeinsamer Teil: die Maske sieht in BEIDEN Phasen gleich aus.
+  // Das Gitter ist immer nur Anzeige (kein goEditing / goAutoAddRows),
+  // Felder werden ausschliesslich im Feld-Editor bearbeitet.
+  // ------------------------------------------------------------------
+  sgFields.Options := sgFields.Options - [goEditing, goAlwaysShowEditor, goAutoAddRows];
+
+  bbNew.Visible           := True;
+  bbEdit.Visible          := True;
+  edDrop.Visible          := True;
+  bbRefreshFields.Visible := True;
+  bbRefreshFields.ShowHint := True;
+
+  // Typ-Picklist der Anzeige-Spalte (die Auswahl passiert im Editor)
+  sgFields.Columns[2].PickList.Clear;
+  fbcatalog.GetDataTypes(FServerVersion, sgFields.Columns[2].PickList);
+  if Assigned(dmSysTables) then
+    dmSysTables.GetDomainTypes(FDBIndex, sgFields.Columns[2].PickList);
+
+  sgFields.Top    := 0;
+  // "Create Table" und der Hinweis liegen jetzt im Container, unten bleibt
+  // nur die Auto-Increment-Option - das Gitter kann hoeher werden.
+  sgFields.Height := Self.ClientHeight - 50;
 
   case FMode of
     tmmCreate:
       begin
-        // Edit-Buttons ausblenden
-        bbNew.Visible           := False;
-        bbEdit.Visible          := False;
-        edDrop.Visible          := False;
-        bbRefreshFields.Visible := False;
+        Caption := 'Define Fields';
 
-        // Create-Controls einblenden
+        // "Create Table", die Auto-Increment-Option und der Hinweis auf die
+        // weiteren Tabs gehoeren dem Container und werden dort geschaltet.
 
-        cxCreateGen.Visible     := True;
-        bbCreateScript.Caption := 'Create Table';
-        bbCreateScript.Visible  := True;
+        // Vor dem Speichern gibt es nichts aus der Datenbank zu holen
+        bbRefreshFields.Enabled := False;
+        bbRefreshFields.Hint    := 'Not available before the table is created';
 
-        // Grid volle Höhe (Tabellenname liegt jetzt im Parent)
-        sgFields.Top    := 0;
-        sgFields.Height := Self.ClientHeight - 80;
-
-        // Grid editierbar machen
-        sgFields.Options := sgFields.Options + [goEditing, goAlwaysShowEditor, goAutoAddRows];
-
-        // Typ-Picklist laden
-        sgFields.Columns[2].PickList.Clear;
-        if Assigned(dmSysTables) then
-        begin
-          dmSysTables.GetAllTypes(sgFields.Columns[2].PickList, FDBIndex);
-          dmSysTables.GetDomainTypes(FDBIndex, sgFields.Columns[2].PickList);
-        end;
-
-        // Leeres Grid vorbereiten
-        sgFields.RowCount := 4;
-        for i := 1 to sgFields.RowCount - 1 do
-        begin
-          sgFields.Cells[0, i] := '0';  // P-Key
-          sgFields.Cells[1, i] := '';
-          sgFields.Cells[2, i] := '';
-          sgFields.Cells[3, i] := '';
-          sgFields.Cells[4, i] := '';
-          sgFields.Cells[5, i] := '';
-          sgFields.Cells[6, i] := '';
-          sgFields.Cells[7, i] := '';
-          sgFields.Cells[8, i] := '1';  // Allow Null
-          sgFields.Cells[9, i] := '';
-          sgFields.Cells[10,i] := '';
-        end;
+        // Der Entwurf startet leer
+        SetLength(FFields, 0);
+        RenderFields;
       end;
 
     tmmEdit:
       begin
-        // Create-Controls ausblenden
-        if Assigned(cxCreateGen)    then cxCreateGen.Visible    := False;
-        if Assigned(bbCreateScript) then bbCreateScript.Visible := False;
+        if FTableName <> '' then
+          Caption := 'Fields: ' + FTableName
+        else
+          Caption := 'Fields';
 
-        // Edit-Buttons wieder einblenden
-        bbNew.Visible           := True;
-        bbEdit.Visible          := True;
-        edDrop.Visible          := True;
-        bbRefreshFields.Visible := True;
+        bbRefreshFields.Enabled := True;
+        bbRefreshFields.Hint    := 'Reload the fields from the database';
 
-        // Grid volle Höhe
-        sgFields.Top    := 0;
-        sgFields.Height := Self.ClientHeight - 50;
-        sgFields.Options := sgFields.Options - [goEditing, goAlwaysShowEditor, goAutoAddRows];
-
-        if (FTableName <> '') and Assigned(FExtractor) then
-          FillFields;
+        FillFields;
       end;
   end;
 end;
 
-procedure TfmFields.EnsureCreateControls;
-begin
-  if Assigned(bbCreateScript) then
-    Exit;   // schon vorhanden
-
-  // Auto-Increment Checkbox
-  cxCreateGen := TCheckBox.Create(Self);
-  cxCreateGen.Parent  := Self;
-  cxCreateGen.Left    := 8;
-  cxCreateGen.Top     := Height - 70;
-  cxCreateGen.Width   := 320;
-  cxCreateGen.Caption := 'Create Auto increment Generator and Trigger';
-  cxCreateGen.Anchors := [akLeft, akBottom];
-  cxCreateGen.Visible := False;
-
-  // Script-Button
-  bbCreateScript := TBitBtn.Create(Self);
-  bbCreateScript.Parent  := Self;
-  bbCreateScript.Left    := 8;
-  bbCreateScript.Top     := Height - 40;
-  bbCreateScript.Width   := 130;
-  bbCreateScript.Height  := 32;
-  bbCreateScript.Caption := 'Script / Create';
-  bbCreateScript.Anchors := [akLeft, akBottom];
-  bbCreateScript.OnClick := @bbCreateScriptClick;
-  bbCreateScript.Visible := False;
-end;
-
-procedure TfmFields.FreeCreateControls;
-begin
-  FreeAndNil(bbCreateScript);
-  FreeAndNil(cxCreateGen);
-end;
-
-function TfmFields.ValidateCreate: Boolean;
+{ Schreibt FFields ins Gitter. Das ist der EINZIGE Pfad, der das Gitter
+  fuellt - dadurch ist die Darstellung in beiden Phasen identisch. }
+procedure TfmFields.RenderFields;
 var
   i: Integer;
-  HasFields: Boolean;
+begin
+  sgFields.RowCount := 1 + Length(FFields);
+
+  for i := 0 to High(FFields) do
+  begin
+    // '0' = NOT NULL, '1' = NULL erlaubt (Gitter-Konvention)
+    if FFields[i].NotNull then
+      sgFields.Cells[8, i + 1] := '0'
+    else
+      sgFields.Cells[8, i + 1] := '1';
+
+    if FFields[i].IsPrimaryKey then
+      sgFields.Cells[0, i + 1] := '1'
+    else
+      sgFields.Cells[0, i + 1] := '0';
+
+    sgFields.Cells[1,  i + 1] := FFields[i].FieldName;
+    sgFields.Cells[2,  i + 1] := FFields[i].FieldType;
+
+    if FFields[i].Size > 0 then
+      sgFields.Cells[3, i + 1] := IntToStr(FFields[i].Size);
+
+    if (FFields[i].BaseType = 'DECIMAL') or (FFields[i].BaseType = 'NUMERIC') then
+    begin
+      sgFields.Cells[4, i + 1] := IntToStr(FFields[i].Precision);
+      sgFields.Cells[5, i + 1] := IntToStr(Abs(FFields[i].Scale));
+    end;
+
+    sgFields.Cells[6,  i + 1] := FFields[i].CharacterSet;
+    sgFields.Cells[7,  i + 1] := FFields[i].Collation;
+    sgFields.Cells[9,  i + 1] := FFields[i].DefaultValue;
+    sgFields.Cells[10, i + 1] := FFields[i].Description;
+  end;
+end;
+
+{ Klick auf die P-Key-Spalte. Nur im Entwurf sinnvoll - sobald die Tabelle
+  existiert, wird der Primaerschluessel im Primary-Key-Tab verwaltet. }
+procedure TfmFields.sgFieldsClick(Sender: TObject);
+var
+  Row: Integer;
+begin
+  if FMode <> tmmCreate then
+    Exit;
+
+  if (sgFields.Col <> 0) or (sgFields.Row < 1) or (sgFields.Row > Length(FFields)) then
+    Exit;
+
+  Row := sgFields.Row;
+  FFields[Row - 1].IsPrimaryKey := not FFields[Row - 1].IsPrimaryKey;
+  RenderFields;
+
+  if Row < sgFields.RowCount then
+    sgFields.Row := Row;
+end;
+
+function TfmFields.ValidateCreate(ACreateGenerator: Boolean): Boolean;
+var
+  i: Integer;
   HasPK: Boolean;
 begin
   Result := False;
@@ -234,39 +268,34 @@ begin
     Exit;
   end;
 
-  HasFields := False;
-  for i := 1 to sgFields.RowCount - 1 do
-    if Trim(sgFields.Cells[1, i]) <> '' then
-    begin
-      HasFields := True;
-      Break;
-    end;
-
-  if not HasFields then
+  if Length(FFields) = 0 then
   begin
     MsgWarning('You should enter at least one field.');
     Exit;
   end;
 
-  for i := 1 to sgFields.RowCount - 1 do
+  for i := 0 to High(FFields) do
   begin
-    if (Trim(sgFields.Cells[1, i]) <> '') and (Trim(sgFields.Cells[2, i]) = '') then
+    if Trim(FFields[i].FieldName) = '' then
     begin
-      MsgWarning('You should write a field type for the column: ' + sgFields.Cells[1, i]);
+      MsgWarning('You should select a field name for the column number ' +
+                 IntToStr(i + 1));
       Exit;
     end;
-    if (Trim(sgFields.Cells[1, i]) = '') and (Trim(sgFields.Cells[2, i]) <> '') then
+
+    if Trim(FFields[i].FieldType) = '' then
     begin
-      MsgWarning('You should select a field name for the column number ' + IntToStr(i));
+      MsgWarning('You should write a field type for the column: ' +
+                 FFields[i].FieldName);
       Exit;
     end;
   end;
 
-  if Assigned(cxCreateGen) and cxCreateGen.Checked then
+  if ACreateGenerator then
   begin
     HasPK := False;
-    for i := 1 to sgFields.RowCount - 1 do
-      if sgFields.Cells[0, i] = '1' then
+    for i := 0 to High(FFields) do
+      if FFields[i].IsPrimaryKey then
       begin
         HasPK := True;
         Break;
@@ -286,10 +315,8 @@ function TfmFields.GenerateCreateSQL(var KeyField, GeneratorName: string): strin
 var
   i: Integer;
   FieldLine: string;
-  FieldType: string;
   PKey: string;
   TableName: string;
-  SizeStr: string;
 begin
   KeyField := '';
   GeneratorName := '';
@@ -299,45 +326,39 @@ begin
 
   Result := 'CREATE TABLE ' + TableName + ' (' + LineEnding;
 
-  for i := 1 to sgFields.RowCount - 1 do
+  for i := 0 to High(FFields) do
   begin
-    if Trim(sgFields.Cells[1, i]) = '' then
-      Continue;
-
-    FieldLine := MakeCaseSensitiveAuto(Trim(sgFields.Cells[1, i]));
-    FieldType := Trim(sgFields.Cells[2, i]);
-
-    if SameText(FieldType, 'UUID') then
-      FieldType := 'CHAR(16) CHARACTER SET OCTETS';
-
-    FieldLine := FieldLine + ' ' + FieldType;
-
-    SizeStr := Trim(sgFields.Cells[3, i]);
-    if ((LowerCase(FieldType) = 'varchar') or (LowerCase(FieldType) = 'char')) and
-       (SizeStr <> '') then
-      FieldLine := FieldLine + '(' + SizeStr + ')';
-
-    if sgFields.Cells[8, i] = '0' then
-      FieldLine := FieldLine + ' NOT NULL';
-
-    if Trim(sgFields.Cells[9, i]) <> '' then
+    if FFields[i].FieldType = 'UUID' then
+      // UUID ist ein CHAR(16) CHARACTER SET OCTETS
+      FieldLine := MakeCaseSensitiveAuto(FFields[i].FieldName) +
+                   ' CHAR(16) CHARACTER SET OCTETS'
+    else
     begin
-      if ((Pos('CHAR', UpperCase(FieldType)) > 0) or (UpperCase(FieldType) = 'CSTRING')) and
-         (Pos('''', sgFields.Cells[9, i]) = 0) then
-        FieldLine := FieldLine + ' DEFAULT ' + QuotedStr(sgFields.Cells[9, i])
-      else
-        FieldLine := FieldLine + ' DEFAULT ' + sgFields.Cells[9, i];
+      FieldLine := MakeCaseSensitiveAuto(FFields[i].FieldName) + ' ' +
+                   FFields[i].FieldType;
+
+      if FFields[i].CharacterSet <> '' then
+        FieldLine := FieldLine + ' CHARACTER SET ' + FFields[i].CharacterSet;
+
+      if FFields[i].Collation <> '' then
+        FieldLine := FieldLine + ' COLLATE ' + FFields[i].Collation;
     end;
 
-    if sgFields.Cells[0, i] = '1' then
+    if FFields[i].NotNull then
+      FieldLine := FieldLine + ' NOT NULL';
+
+    if FFields[i].DefaultValue <> '' then
+      FieldLine := FieldLine + ' DEFAULT ' + FFields[i].DefaultValue;
+
+    if FFields[i].IsPrimaryKey then
     begin
       if PKey <> '' then
         PKey := PKey + ', ';
-      PKey := PKey + MakeCaseSensitiveAuto(Trim(sgFields.Cells[1, i]));
+      PKey := PKey + MakeCaseSensitiveAuto(FFields[i].FieldName);
 
       if KeyField = '' then
       begin
-        KeyField := Trim(sgFields.Cells[1, i]);
+        KeyField := FFields[i].FieldName;
         GeneratorName := FTableName + '_' + KeyField + '_Gen';
       end;
     end;
@@ -360,14 +381,14 @@ begin
   Result := Result + ');' + LineEnding;
 end;
 
-procedure TfmFields.bbCreateScriptClick(Sender: TObject);
+procedure TfmFields.CreateTable(ACreateGenerator: Boolean);
 var
   List: TStringList;
   KeyField, GeneratorName, TableName: string;
   FullScript: string;
   ExtractedName: string;
 begin
-  if not ValidateCreate then
+  if not ValidateCreate(ACreateGenerator) then
     Exit;
 
   TableName := MakeCaseSensitiveAuto(FTableName);
@@ -376,7 +397,7 @@ begin
   try
     List.Text := GenerateCreateSQL(KeyField, GeneratorName);
 
-    if Assigned(cxCreateGen) and cxCreateGen.Checked and (KeyField <> '') then
+    if ACreateGenerator and (KeyField <> '') then
     begin
       KeyField := MakeCaseSensitiveAuto(KeyField);
 
@@ -435,33 +456,33 @@ var
   FieldType: string;
   CleanTypeName: string;
   PKFieldsList: TStringList;
-  DefaultValue: string;
   PKIndexName: string;
   TmpConstraintName: AnsiString;
-  TmpInt: integer;
   IsUUID: boolean;
-  Row: Integer;
   ArraySuffix: string;
 begin
-  try
-    sgFields.RowCount := 1;
+  SetLength(FFields, 0);
 
+  if (FTableName = '') or (not Assigned(FExtractor)) then
+  begin
+    RenderFields;
+    Exit;
+  end;
+
+  try
     RawFields := FExtractor.GetTableFieldsRaw(FTableName);
+    SetLength(FFields, Length(RawFields));
 
     for i := 0 to High(RawFields) do
     begin
-      sgFields.RowCount := sgFields.RowCount + 1;
-      Row := sgFields.RowCount - 1;
+      FFields[i] := Default(TFBFieldDef);
 
       // ---------- Field Name ----------
-      sgFields.Cells[1, Row] := RawFields[i].FieldName;
-
-      // ---------- Array-Suffix vorbereiten ----------
-      ArraySuffix := ArrayDimsToSuffix(RawFields[i].ArrayDims);
+      FFields[i].FieldName := RawFields[i].FieldName;
 
       // ---------- Field Type ----------
-      // Domain-basiert → Domain-Name
-      // Base Type     → aufgelöster Firebird-Typ
+      ArraySuffix := ArrayDimsToSuffix(RawFields[i].ArrayDims);
+
       if (RawFields[i].FieldSource <> '') and
          (not IsFieldDomainSystemGenerated(RawFields[i].FieldSource)) then
         FieldType := RawFields[i].FieldSource
@@ -476,11 +497,8 @@ begin
           RawFields[i].CharacterLength
         );
 
-      // Array-Suffix anhängen
       if ArraySuffix <> '' then
         FieldType := FieldType + ArraySuffix;
-
-      sgFields.Cells[2, Row] := FieldType;
 
       CleanTypeName := GetNameFromSizedTypeName(FieldType);
 
@@ -489,55 +507,46 @@ begin
         and (Trim(UpperCase(RawFields[i].CharacterSetName)) = 'OCTETS');
 
       if IsUUID then
-      begin
         FieldType := 'UUID';
-        sgFields.Cells[7, Row] := '';
-      end;
 
-      // Computed Field → Ausdruck mit COMPUTED BY-Schlüsselwort anzeigen
       if RawFields[i].ComputedSource <> '' then
-        sgFields.Cells[2, Row] := 'COMPUTED BY (' + RawFields[i].ComputedSource + ')';
+        FieldType := 'COMPUTED BY (' + RawFields[i].ComputedSource + ')';
+
+      FFields[i].FieldType := FieldType;
+      FFields[i].BaseType  := CleanTypeName;
 
       // ---------- Field Size ----------
       if RawFields[i].FieldType in [CharType, CStringType, VarCharType] then
       begin
         if RawFields[i].CharacterLength > 0 then
-          sgFields.Cells[3, Row] := IntToStr(RawFields[i].CharacterLength)
+          FFields[i].Size := RawFields[i].CharacterLength
         else
-          sgFields.Cells[3, Row] := IntToStr(RawFields[i].FieldLength);
+          FFields[i].Size := RawFields[i].FieldLength;
       end
       else
-        sgFields.Cells[3, Row] := IntToStr(RawFields[i].FieldLength);
+        FFields[i].Size := RawFields[i].FieldLength;
 
       // ---------- Precision / Scale ----------
       if (CleanTypeName = 'DECIMAL') or (CleanTypeName = 'NUMERIC') then
       begin
-        sgFields.Cells[4, Row] := IntToStr(RawFields[i].FieldPrecision);
-        TmpInt := Abs(RawFields[i].FieldScale);
-        sgFields.Cells[5, Row] := IntToStr(TmpInt);
+        FFields[i].Precision := RawFields[i].FieldPrecision;
+        FFields[i].Scale     := Abs(RawFields[i].FieldScale);
       end;
 
       // ---------- Charset ----------
-      if (CleanTypeName = 'CHAR') or (CleanTypeName = 'VARCHAR') or (CleanTypeName = 'UUID') then
-        sgFields.Cells[6, Row] := RawFields[i].CharacterSetName;
+      if (CleanTypeName = 'CHAR') or (CleanTypeName = 'VARCHAR') or IsUUID then
+        FFields[i].CharacterSet := RawFields[i].CharacterSetName;
 
       // ---------- Collation ----------
       if ((CleanTypeName = 'CHAR') or (CleanTypeName = 'VARCHAR')) and (not IsUUID) then
-        sgFields.Cells[7, Row] := RawFields[i].CollationName;
+        FFields[i].Collation := RawFields[i].CollationName;
 
-      // ---------- Nullable flag ----------
-      // Grid-Konvention: '0' = NOT NULL, '1' = NULL erlaubt
-      if RawFields[i].NotNull then
-        sgFields.Cells[8, Row] := '0'
-      else
-        sgFields.Cells[8, Row] := '1';
+      // ---------- Nullable ----------
+      FFields[i].NotNull := RawFields[i].NotNull;
 
-      // ---------- Default Value ----------
-      DefaultValue := ExtractDefaultValue(RawFields[i].DefaultSource);
-      sgFields.Cells[9, Row] := DefaultValue;
-
-      // ---------- Description ----------
-      sgFields.Cells[10, Row] := RawFields[i].Description;
+      // ---------- Default / Description ----------
+      FFields[i].DefaultValue := ExtractDefaultValue(RawFields[i].DefaultSource);
+      FFields[i].Description  := RawFields[i].Description;
     end;
 
     // ---------- Primary-Key Marker ----------
@@ -549,12 +558,8 @@ begin
       if PKIndexName <> '' then
         FExtractor.GetConstraintFields(PKIndexName, PKFieldsList);
 
-      with sgFields do
-        for i := 1 to RowCount - 1 do
-          if PKFieldsList.IndexOf(Cells[1, i]) <> -1 then
-            Cells[0, i] := '1'
-          else
-            Cells[0, i] := '0';
+      for i := 0 to High(FFields) do
+        FFields[i].IsPrimaryKey := PKFieldsList.IndexOf(FFields[i].FieldName) <> -1;
     finally
       PKFieldsList.Free;
     end;
@@ -563,124 +568,114 @@ begin
     on E: Exception do
       MsgError('Error while reading table fields: ' + E.Message);
   end;
+
+  RenderFields;
 end;
 
 // ============================================================
 // Edit — Doppelklick oder Button
 // ============================================================
-procedure TfmFields.bbEditClick(Sender: TObject);
+{ Oeffnet den Feld-Editor.
+
+  Create-Phase: der Editor laeuft im Offline-Modus - er fuehrt nichts aus,
+                sondern liefert die fertige Felddefinition zurueck, die hier
+                in FFields landet.
+  Edit-Phase:   der Editor arbeitet wie bisher gegen die Tabelle und laedt
+                anschliessend ueber bbRefreshFields neu.
+
+  In beiden Phasen ist die Bedienung identisch: Grid read-only,
+  Felder ausschliesslich ueber diesen Dialog. }
+function TfmFields.EditFieldInEditor(ARow: Integer; AIsNew: Boolean): Boolean;
 var
-  fmNewEditField: TfmNewEditField;
-  FieldName, FieldType,
-  DefaultValue, Characterset, Collation, Description: string;
-  FieldOrder, FieldSize, FieldPrecision, FieldScale: Integer;
-  AllowNull: Boolean;
-  S: string;
+  Dlg: TfmNewEditField;
+  Def: TFBFieldDef;
+  KeepPK: Boolean;
+  DlgMode: TFormMode;
 begin
-  if FMode = tmmCreate then
-    Exit;
+  Result := False;
 
-  if (sgFields.Row < 1) or (sgFields.Row >= sgFields.RowCount) then
-    Exit;
-
-  if Trim(sgFields.Cells[1, sgFields.Row]) = '' then
-    Exit;
-
-  // Arrays können derzeit nicht editiert werden
-  if Pos('[', sgFields.Cells[2, sgFields.Row]) > 0 then
+  if AIsNew or (ARow < 0) or (ARow > High(FFields)) then
   begin
-    MsgBox(
-          'Array fields cannot be edited at this time.' + sLineBreak +
-          sLineBreak +
-          'A dedicated array editor is planned for a future release.',
-          mkInfo);
-    Exit;
-  end;
+    Def    := Default(TFBFieldDef);
+    AIsNew := True;
+    ARow   := -1;
+  end
+  else
+    Def := FFields[ARow];
 
-  // Computed-Felder können nicht editiert werden
-  if Pos('COMPUTED BY', UpperCase(sgFields.Cells[2, sgFields.Row])) > 0 then
-  begin
-    MsgBox(
-      'Computed fields cannot be edited at this time.' + sLineBreak +
-      sLineBreak +
-      'Firebird does not allow modifying a computed column via ALTER.' + sLineBreak +
-      'The column would need to be dropped and recreated.' + sLineBreak +
-      sLineBreak +
-      'A dedicated computed-field editor is planned for a future release.',
-      mkInfo);
-    Exit;
-  end;
+  KeepPK := Def.IsPrimaryKey;
 
-  fmNewEditField := TfmNewEditField.Create(nil);
+  // Dialogmodus:
+  //   Entwurf (Create-Phase)  -> immer foNew, damit der Anwender alles
+  //                              aendern darf, solange nichts gespeichert ist.
+  //   Edit-Phase, neues Feld  -> foNew
+  //   Edit-Phase, bestehendes -> foEdit (Typ und Name gesperrt, wie bisher)
+  if (FMode = tmmCreate) or AIsNew then
+    DlgMode := foNew
+  else
+    DlgMode := foEdit;
 
-  with sgFields, fmNewEditField do
-  begin
-    FieldName := Trim(Cells[1, Row]);
-    FieldType := Trim(Cells[2, Row]);
+  Dlg := TfmNewEditField.Create(nil);
+  try
+    Dlg.Init(FDBIndex, FTableName, DlgMode,
+      Def.FieldName, Def.FieldType, Def.CharacterSet, Def.Collation,
+      Def.DefaultValue, Def.Description,
+      Def.Size, Def.Precision, Def.Scale, 0,
+      not Def.NotNull, bbRefreshFields, FExtractor);
 
-    // Size
-    S := Trim(Cells[3, Row]);
-    if S <> '' then
-      FieldSize := StrToIntDef(S, 0)
+    Dlg.OfflineMode := (FMode = tmmCreate);
+    Dlg.ResultOK    := False;
+
+    if AIsNew then
+      Dlg.Caption := 'Add new field'
     else
-      FieldSize := 0;
+      Dlg.Caption := 'Edit field: ' + Def.FieldName;
 
-    // Precision
-    S := Trim(Cells[4, Row]);
-    if S <> '' then
-      FieldPrecision := StrToIntDef(S, 0)
+    Dlg.ShowModal;
+
+    if FMode = tmmCreate then
+    begin
+      // Es gibt noch keine Tabelle - nur den Entwurf uebernehmen
+      if not Dlg.ResultOK then
+        Exit;
+
+      Def := Dlg.ResultField;
+      Def.IsPrimaryKey := KeepPK;
+
+      if AIsNew then
+      begin
+        SetLength(FFields, Length(FFields) + 1);
+        FFields[High(FFields)] := Def;
+      end
+      else
+        FFields[ARow] := Def;
+
+      RenderFields;
+      Result := True;
+    end
     else
-      FieldPrecision := 0;
-
-    // Scale
-    S := Trim(Cells[5, Row]);
-    if S <> '' then
-      FieldScale := StrToIntDef(S, 0)
-    else
-      FieldScale := 0;
-
-    Characterset := Trim(Cells[6, Row]);
-    Collation   := Trim(Cells[7, Row]);
-
-    // Allow Null (Checkbox: '0'/'1')
-    S := Trim(Cells[8, Row]);
-    if S <> '' then
-      AllowNull := Boolean(StrToIntDef(S, 1))
-    else
-      AllowNull := True;
-
-    DefaultValue := Trim(Cells[9, Row]);
-    Description  := Trim(Cells[10, Row]);
-    FieldOrder   := Row;
-
-    fmNewEditField.Init(FDBIndex, FTableName, foEdit,
-      FieldName, FieldType, Characterset, Collation,
-      DefaultValue, Description,
-      FieldSize, FieldPrecision, FieldScale, FieldOrder, AllowNull,
-      bbRefreshFields, FExtractor);
-
-    Caption := 'Edit field: ' + FieldName;
-
-    fmNewEditField.ShowModal;
+    begin
+      // Der Editor hat das DDL ausgefuehrt; der Baum und das Gitter
+      // werden ueber bbRefreshFields -> FillFields nachgezogen.
+      FillFields;
+      Result := True;
+    end;
+  finally
+    Dlg.Free;
   end;
 end;
 
-// ============================================================
-// New Field
-// ============================================================
 procedure TfmFields.bbNewClick(Sender: TObject);
-var
-  fmNewEditField: TfmNewEditField;
 begin
-  fmNewEditField := TfmNewEditField.Create(nil);
-  with fmNewEditField do
-  begin
-    Init(FDBIndex, FTableName, foNew,
-      '', '', '', '', '', '',
-      0, 0, 0, 0, True, bbRefreshFields, FExtractor);
-    Caption := 'Add new field to Table: ' + FTableName;
-    Show;
-  end;
+  EditFieldInEditor(-1, True);
+end;
+
+procedure TfmFields.bbEditClick(Sender: TObject);
+begin
+  if (sgFields.Row < 1) or (sgFields.Row > Length(FFields)) then
+    Exit;
+
+  EditFieldInEditor(sgFields.Row - 1, False);
 end;
 
 // ============================================================
@@ -690,22 +685,36 @@ procedure TfmFields.edDropClick(Sender: TObject);
 var
   FieldName: string;
   SQL: string;
+  Idx, i: Integer;
 begin
-  if FMode <> tmmEdit then
+  if (sgFields.Row < 1) or (sgFields.Row > Length(FFields)) then
     Exit;
 
-  if (sgFields.Row < 1) or (sgFields.Row >= sgFields.RowCount) then
-    Exit;
+  Idx       := sgFields.Row - 1;
+  FieldName := FFields[Idx].FieldName;
 
-  FieldName := Trim(sgFields.Cells[1, sgFields.Row]);
-  if FieldName = '' then
+  if FMode = tmmCreate then
+  begin
+    // Entwurf: nur aus der Liste nehmen, es gibt noch keine Tabelle
+    if not MsgConfirm(
+       'Do you really want to remove the field "' + FieldName + '" ' +
+       'from the new table?',
+       mkWarning) then
+      Exit;
+
+    for i := Idx to High(FFields) - 1 do
+      FFields[i] := FFields[i + 1];
+    SetLength(FFields, Length(FFields) - 1);
+
+    RenderFields;
     Exit;
+  end;
 
   if not MsgConfirm(
-       'Do you really want to drop the field "' + FieldName + '" including its data?' +
-       sLineBreak + sLineBreak +
-       'This action cannot be undone.',
-       mkWarning) then
+     'Do you really want to drop the field "' + FieldName + '" including its data?' +
+     sLineBreak + sLineBreak +
+     'This action cannot be undone.',
+     mkWarning) then
     Exit;
 
   SQL := 'ALTER TABLE ' + MakeCaseSensitiveAuto(FTableName) +
@@ -725,25 +734,20 @@ end;
 
 procedure TfmFields.sgFieldsDblClick(Sender: TObject);
 begin
-  // Im Create-Mode kein Edit-Dialog
-  if FMode = tmmCreate then
-    Exit;
-
-  // Keine gültige Datenzeile
-  if (sgFields.Row < 1) or (sgFields.Row >= sgFields.RowCount) then
-    Exit;
-
-  // Leerer Feldname → nichts tun
-  if Trim(sgFields.Cells[1, sgFields.Row]) = '' then
+  // Doppelklick wirkt in beiden Phasen gleich
+  if (sgFields.Row < 1) or (sgFields.Row > Length(FFields)) then
     Exit;
 
   bbEditClick(Sender);
 end;
 
+
 procedure TfmFields.FormShow(Sender: TObject);
 begin
   if FMode = tmmEdit then
-    FillFields;
+    FillFields
+  else
+    RenderFields;
 
   frmThemeSelector.btnApplyClick(Self);
 end;

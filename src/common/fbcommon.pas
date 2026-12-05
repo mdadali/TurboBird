@@ -51,6 +51,34 @@ type
 
   TFBFieldRawArray = array of TFBFieldRaw;
 
+  { Eine fertig beschriebene Felddefinition.
+
+    Anders als TFBFieldRaw (Rohdaten aus den Systemtabellen) haelt dieser
+    Record die Angaben so, wie sie in einer Feldmaske eingegeben werden -
+    also als Text, nicht als RDB$-Nummern.
+
+    Er ist die gemeinsame Waehrung zwischen dem Feld-Editor
+    (ui/tablemanage/neweditfield.pas) und der Felder-Maske
+    (ui/tablemanage/fields.pas): der Editor liefert ihn, die Maske sammelt
+    ihn und erzeugt daraus das CREATE TABLE. Dadurch arbeitet die Maske in
+    der Anlege- und der Bearbeitungsphase gleich. }
+  TFBFieldDef = record
+    FieldName:    string;   // ohne Quotes
+    BaseType:     string;   // 'VARCHAR', 'UUID', Domainname, ...
+    FieldType:    string;   // fertig mit Groesse: 'VARCHAR(50)', 'NUMERIC(18,2)'
+    CharacterSet: string;
+    Collation:    string;
+    Size:         Integer;
+    Precision:    Integer;
+    Scale:        Integer;
+    NotNull:      Boolean;
+    DefaultValue: string;   // SQL-fertig ('abc' / 123), leer = keiner
+    Description:  string;
+    IsPrimaryKey: Boolean;
+  end;
+
+  TFBFieldDefArray = array of TFBFieldDef;
+
 
   TObjectType = (
     // --- Allgemein / Keine Zuordnung ---
@@ -279,7 +307,7 @@ const
                            const ASupportedTypes: TStringList): Boolean;
 
 
-  function GetMaxNumericPrecision(AVersion: Word): Integer;
+  // GetMaxNumericPrecision kommt aus common/fbcatalog.pas
   function ExtractPrecision(const AFieldType: string): Integer;
   function IsFieldTypeSupported(const AFieldType: string;
                                 AVersion: Word;
@@ -329,20 +357,7 @@ var
 
 implementation
 
-uses turbocommon;
-
-function GetMaxNumericPrecision(AVersion: Word): Integer;
-begin
-  case AVersion of
-    10:      Result := 9;
-    15, 20,
-    25, 30:  Result := 18;
-    40, 50,
-    60:      Result := 38;
-  else
-    Result := 0;
-  end;
-end;
+uses turbocommon, fbcatalog;
 
 function ExtractPrecision(const AFieldType: string): Integer;
 var
@@ -445,176 +460,8 @@ end;
   ========================================================================== }
 procedure GetDataTypesByFBVersion(AVersion: Word; AList: TStringList);
 begin
-  if AList = nil then Exit;
-
-  AList.Clear;
-
-  case AVersion of
-    10: { FB 1.0 }
-      begin
-        AList.Add('SMALLINT');
-        AList.Add('INTEGER');
-        AList.Add('FLOAT');
-        AList.Add('DOUBLE PRECISION');
-        AList.Add('NUMERIC');
-        AList.Add('DECIMAL');
-        AList.Add('CHAR');
-        AList.Add('VARCHAR');
-        AList.Add('DATE');
-        AList.Add('TIME');
-        AList.Add('TIMESTAMP');
-        AList.Add('BLOB SUB_TYPE TEXT');
-        AList.Add('BLOB SUB_TYPE BINARY');
-      end;
-
-    15: { FB 1.5 }
-      begin
-        AList.Add('SMALLINT');
-        AList.Add('INTEGER');
-        AList.Add('BIGINT');
-        AList.Add('FLOAT');
-        AList.Add('DOUBLE PRECISION');
-        AList.Add('NUMERIC');
-        AList.Add('DECIMAL');
-        AList.Add('CHAR');
-        AList.Add('VARCHAR');
-        AList.Add('DATE');
-        AList.Add('TIME');
-        AList.Add('TIMESTAMP');
-        AList.Add('BLOB SUB_TYPE TEXT');
-        AList.Add('BLOB SUB_TYPE BINARY');
-      end;
-
-    20: { FB 2.0 }
-      begin
-        AList.Add('SMALLINT');
-        AList.Add('INTEGER');
-        AList.Add('BIGINT');
-        AList.Add('FLOAT');
-        AList.Add('DOUBLE PRECISION');
-        AList.Add('NUMERIC');
-        AList.Add('DECIMAL');
-        AList.Add('CHAR');
-        AList.Add('VARCHAR');
-        AList.Add('DATE');
-        AList.Add('TIME');
-        AList.Add('TIMESTAMP');
-        AList.Add('BLOB SUB_TYPE TEXT');
-        AList.Add('BLOB SUB_TYPE BINARY');
-      end;
-
-    25: { FB 2.5 }
-      begin
-        AList.Add('SMALLINT');
-        AList.Add('INTEGER');
-        AList.Add('BIGINT');
-        AList.Add('FLOAT');
-        AList.Add('DOUBLE PRECISION');
-        AList.Add('NUMERIC');
-        AList.Add('DECIMAL');
-        AList.Add('CHAR');
-        AList.Add('VARCHAR');
-        AList.Add('DATE');
-        AList.Add('TIME');
-        AList.Add('TIMESTAMP');
-        AList.Add('BLOB SUB_TYPE TEXT');
-        AList.Add('BLOB SUB_TYPE BINARY');
-      end;
-
-    30: { FB 3.0 }
-      begin
-        AList.Add('SMALLINT');
-        AList.Add('INTEGER');
-        AList.Add('BIGINT');
-        AList.Add('FLOAT');
-        AList.Add('DOUBLE PRECISION');
-        AList.Add('NUMERIC');
-        AList.Add('DECIMAL');
-        AList.Add('CHAR');
-        AList.Add('VARCHAR');
-        AList.Add('DATE');
-        AList.Add('TIME');
-        AList.Add('TIMESTAMP');
-        AList.Add('BOOLEAN');
-        AList.Add('BLOB SUB_TYPE TEXT');
-        AList.Add('BLOB SUB_TYPE BINARY');
-      end;
-
-    40: { FB 4.0 }
-      begin
-        AList.Add('SMALLINT');
-        AList.Add('INTEGER');
-        AList.Add('BIGINT');
-        AList.Add('INT128');
-        AList.Add('FLOAT');
-        AList.Add('DOUBLE PRECISION');
-        AList.Add('NUMERIC');
-        AList.Add('DECIMAL');
-        AList.Add('DECFLOAT(16)');
-        AList.Add('DECFLOAT(34)');
-        AList.Add('CHAR');
-        AList.Add('VARCHAR');
-        AList.Add('DATE');
-        AList.Add('TIME');
-        AList.Add('TIME WITH TIME ZONE');
-        AList.Add('TIMESTAMP');
-        AList.Add('TIMESTAMP WITH TIME ZONE');
-        AList.Add('BOOLEAN');
-        AList.Add('BLOB SUB_TYPE TEXT');
-        AList.Add('BLOB SUB_TYPE BINARY');
-      end;
-
-    50: { FB 5.0 }
-      begin
-        AList.Add('SMALLINT');
-        AList.Add('INTEGER');
-        AList.Add('BIGINT');
-        AList.Add('INT128');
-        AList.Add('FLOAT');
-        AList.Add('DOUBLE PRECISION');
-        AList.Add('NUMERIC');
-        AList.Add('DECIMAL');
-        AList.Add('DECFLOAT(16)');
-        AList.Add('DECFLOAT(34)');
-        AList.Add('CHAR');
-        AList.Add('VARCHAR');
-        AList.Add('DATE');
-        AList.Add('TIME');
-        AList.Add('TIME WITH TIME ZONE');
-        AList.Add('TIMESTAMP');
-        AList.Add('TIMESTAMP WITH TIME ZONE');
-        AList.Add('BOOLEAN');
-        AList.Add('BLOB SUB_TYPE TEXT');
-        AList.Add('BLOB SUB_TYPE BINARY');
-      end;
-
-    60: { FB 6.0 }
-      begin
-        AList.Add('SMALLINT');
-        AList.Add('INTEGER');
-        AList.Add('BIGINT');
-        AList.Add('INT128');
-        AList.Add('FLOAT');
-        AList.Add('DOUBLE PRECISION');
-        AList.Add('NUMERIC');
-        AList.Add('DECIMAL');
-        AList.Add('DECFLOAT(16)');
-        AList.Add('DECFLOAT(34)');
-        AList.Add('CHAR');
-        AList.Add('VARCHAR');
-        AList.Add('DATE');
-        AList.Add('TIME');
-        AList.Add('TIME WITH TIME ZONE');
-        AList.Add('TIMESTAMP');
-        AList.Add('TIMESTAMP WITH TIME ZONE');
-        AList.Add('BOOLEAN');
-        AList.Add('BLOB SUB_TYPE TEXT');
-        AList.Add('BLOB SUB_TYPE BINARY');
-      end;
-  else
-    { Unbekannte Version → LEERE Liste }
-    ;
-  end;
+  // Zentrale Quelle: common/fbcatalog.pas
+  fbcatalog.GetDataTypes(AVersion, AList);
 end;
 
 { ==========================================================================

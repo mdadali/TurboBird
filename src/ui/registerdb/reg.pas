@@ -19,6 +19,7 @@ uses
   IBTransactionEdit,
 
   turbocommon,
+  fbcatalog,
   fServerSession,
   uBaseForm;
 
@@ -466,6 +467,12 @@ end;
 
 procedure TfmReg.FormCreate(Sender: TObject);
 begin
+  // Character Sets aus der zentralen Quelle (common/fbcatalog.pas).
+  // Vorher stand hier eine statische Liste im LFM, die von der echten
+  // Firebird-Liste abgedriftet war (enthielt 'TRIM', fehlte 'GB18030').
+  fbcatalog.GetCharacterSets(fbcatalog.FB_6_0, cbCharset.Items);
+  cbCharset.ItemIndex := cbCharset.Items.IndexOf(fbcatalog.FBDefaultCharset);
+
   FTransForm := TIBtransactionEditForm.Create(grboxTransaction);
   FTransForm.Parent := grboxTransaction;
   FTransForm.Cancelbtn.Visible:=false;
