@@ -23,7 +23,11 @@
       <MajorVersionNr Value="1"/>
       <MinorVersionNr Value="2"/>
       <RevisionNr Value="1"/>
+<<<<<<< HEAD
       <BuildNr Value="1745"/>
+=======
+      <BuildNr Value="1749"/>
+>>>>>>> 4a0b2ea (ServerAlias Support)
       <StringTable ProductName="Turbobird" ProductVersion="1.2.1.1289"/>
     </VersionInfo>
     <MacroValues Count="1">

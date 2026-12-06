@@ -7131,6 +7131,11 @@ inherited fmMain: TfmMain
       ImageIndex = 25
       OnClick = lmServerRegistryClick
     end
+    object lmRenameServer: TMenuItem
+      Tag = -2
+      Caption = 'Rename Server'
+      OnClick = lmRenameServerClick
+    end
     object lmCloneServer: TMenuItem
       Tag = -2
       Caption = 'Clone Server...'

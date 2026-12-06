@@ -156,6 +156,7 @@ type
     lmCloneServer: TMenuItem;
     lmCloneTable: TMenuItem;
     lmCSVBulkExporter: TMenuItem;
+    lmRenameServer: TMenuItem;
     mnAIPrompt: TMenuItem;
     Separator13: TMenuItem;
     mnCrossRDBMSTransfer: TMenuItem;
@@ -417,6 +418,7 @@ type
     procedure lmPermissionsClick(Sender: TObject);
     procedure lmRefreshClick(Sender: TObject);
     procedure lmRegdbClick(Sender: TObject);
+    procedure lmRenameServerClick(Sender: TObject);
     procedure lmRestoreClick(Sender: TObject);
     procedure lmRestoreNewClick(Sender: TObject);
     procedure lmRolePerManagementClick(Sender: TObject);
@@ -8831,6 +8833,111 @@ procedure TfmMain.lmRegdbClick(Sender: TObject);
 begin
   //fmReg.edDatabaseName.Text:= tvMain.Selected.Text + ':';
   mnRegDBClick(nil);
+end;
+
+procedure TfmMain.lmRenameServerClick(Sender: TObject);
+var
+  ServerNode: TTreeNode;
+  Info: TPNodeInfos;
+  Rec: TServerRecord;
+  OldAlias, NewAlias, ServerName: string;
+  OldAliasInFile: string;
+  LocalChanged: Integer;
+  i: Integer;
+begin
+  // ------------------------------------------------------------------
+  // Server-Alias umbenennen — direkt über den Baum, ohne die
+  // Server-Registry-Maske. Der Alias steht an ZWEI Stellen:
+  //   servers.reg   : TServerRecord.ServerAlias
+  //   databases.reg : TRegisteredDatabase.ServerName  (Besitzer-Link)
+  // Beide müssen zusammen umgestellt werden, sonst zeigt die
+  // Registrierung auf einen Server, den es nicht mehr gibt.
+  // ------------------------------------------------------------------
+
+  // 1) Server-Knoten ermitteln (oberste Ebene)
+  ServerNode := turbocommon.GetAncestorAtLevel(tvMain.Selected, 0);
+  if (ServerNode = nil) or (not Assigned(ServerNode.Data)) then
+    Exit;
+
+  Info := TPNodeInfos(ServerNode.Data);
+  if Info^.ObjectType <> tvotServer then
+    Exit;
+
+  // 2) Alten Alias holen. Leerer Alias = kaputte .reg → lieber nichts tun
+  //    als raten (dieselbe Regel wie in GetServerNodeByAlias).
+  OldAlias := GetServerAliasFromNode(ServerNode);
+  if OldAlias = '' then
+  begin
+    MsgError('This server has no alias stored — nothing to rename.');
+    Exit;
+  end;
+
+  // 3) Neuen Alias erfragen, vorbelegt mit dem alten
+  NewAlias := OldAlias;
+  if not InputQuery('Rename Server Alias',
+                    'New alias for server "' + OldAlias + '":', NewAlias) then
+    Exit;                       // abgebrochen
+
+  NewAlias := Trim(NewAlias);
+  if NewAlias = '' then
+  begin
+    MsgError('The alias must not be empty.');
+    Exit;
+  end;
+  if SameText(NewAlias, OldAlias) then
+    Exit;                       // nichts zu tun
+
+  // 4) Eindeutigkeit prüfen — sich selbst dabei ausnehmen
+  if not IsServerAliasUnique(NewAlias, OldAlias, '') then
+  begin
+    MsgError('The alias "' + NewAlias + '" is already used by another server.');
+    Exit;
+  end;
+
+  // 5) Record aus servers.reg holen (autoritative Quelle)
+  Rec := GetServerRecordFromFileByAlias(OldAlias);
+  ServerName := Trim(Rec.ServerName);
+  if ServerName = '' then
+  begin
+    MsgError('Server record for "' + OldAlias + '" not found in ' + ServersRegFile + '.');
+    Exit;
+  end;
+  OldAliasInFile := Trim(Rec.ServerAlias);
+
+  // 6) servers.reg: Record mit neuem Alias überschreiben.
+  //    Pass 1 von SaveServerDataToFile braucht den ALTEN Alias.
+  //    Hatte der Record noch keinen Alias (Legacy), greift Pass 3.
+  Rec.ServerAlias := NewAlias;
+  if OldAliasInFile <> '' then
+    SaveServerDataToFile(Rec, OldAliasInFile)
+  else
+    SaveServerDataToFile(Rec, '');
+
+  // 7) databases.reg UND RegisteredDatabases[] umstellen.
+  //    ARealServerName = '' → NUR exakter Alias-Vergleich (Fall 1).
+  //    Fall 2 (Abgleich über den echten Servernamen) wird bewusst NICHT
+  //    aktiviert: mehrere Server dürfen denselben Host auf
+  //    verschiedenen Ports haben, der Vergleich wäre mehrdeutig und
+  //    würde fremde Registrierungen umhängen.
+  //    Diese Funktion aktualisiert auch das Speicher-Array und schreibt
+  //    die Datei. dbIndex wird dabei NICHT angefasst — die Reihenfolge
+  //    des Arrays bleibt unverändert.
+  LocalChanged := RenameDBRegistrationsServerAlias(OldAlias, NewAlias, '');
+
+  // 8) RegisteredServers[] im Speicher nachziehen
+  for i := 0 to High(RegisteredServers) do
+    if SameText(Trim(RegisteredServers[i].ServerAlias), OldAlias) then
+      RegisteredServers[i].ServerAlias := NewAlias;
+
+  // 9) Baum: nur den Knoten-Text und die Session umstellen.
+  //    Bewusst KEIN Neuaufbau des Baums — das würde dbIndex der
+  //    Datenbank-Knoten neu vergeben.
+  ServerNode.Text := NewAlias;
+  if Assigned(Info^.ServerSession) then
+    Info^.ServerSession.ServerAlias := NewAlias;
+
+  MsgBox('Server renamed to "' + NewAlias + '".' + sLineBreak +
+         IntToStr(LocalChanged) + ' database registration(s) updated.', mkInfo);
 end;
 
 (**********  Register New database  ***********)

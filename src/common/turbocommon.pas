@@ -212,11 +212,11 @@ type
   TFieldTransformArray = array of TFieldTransform;
 
   TServerRecord = packed record
-    ServerName: string[127];
-    ServerAlias: string[127];
+    ServerName: string[255];
+    ServerAlias: string[255];
 
     VersionMajor: word;
-    VersionString: string[50];
+    VersionString: string[255];
     VersionMinor: word;
 
     UserName: string[63];
@@ -257,8 +257,8 @@ type
   end;
 
   TRegisteredDatabase = packed record
-    Title: string[30];
-    DatabaseName: string[200];
+    Title: string[255];
+    DatabaseName: string[255];
     UserName: string[100];
     Password: string[100];
     Role: string[100];
@@ -274,7 +274,7 @@ type
     ConnectOnApplicationStart: boolean;
 
     ServerVersionMajor: word;
-    ServerVersionString: string[50];  //LI-V6.3.3.1683 Firebird 5.0
+    ServerVersionString: string[255];  //LI-V6.3.3.1683 Firebird 5.0
     ServerVersionMinor: word;
 
     IsEmbedded: boolean;
