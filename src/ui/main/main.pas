@@ -5,6 +5,7 @@ If you want to add popup menus for tables, views etc, please set the Tag
 property of the popup menu to the right value.
 }
 
+
 {$mode objfpc}{$H+}
 
 interface
