@@ -51,7 +51,7 @@ a:hover     { text-decoration: underline; }
   background: #FFF; border: 1px solid #E0E0E0;
   vertical-align: top; text-align: center;
 }
-.card:hover { background: #F5F5F5; border: 1px solid #546E7A; cursor: hand; }
+.card:hover { background: #F5F5F5; border: 1px solid #546E7A; cursor: pointer; }
 .card-featured { border: 2px solid #00897B; background: #FFF; }
 .card-featured:hover { background: #F5F5F5; border-color: #00695C; }
 
@@ -90,10 +90,10 @@ a:hover     { text-decoration: underline; }
 
 <div class="header">
   <table><tr>
-    <td class="logo-cell"><img src="tb_transparent.ico" height="48" border="0" alt="TurboBird"></td>
+    <td class="logo-cell"><img src="turbobird.png" height="48" border="0" alt="TurboBird"></td>
     <td style="padding-left: 14px;">
       <h1>TurboBird</h1>
-      <div class="sub">Firebird Admin Tool &middot; Version 1.2.1.1288 &middot; Build 10.10.2026</div>
+      <div class="sub">Firebird Admin Tool &middot; Version %TBVERSION%</div>
     </td>
   </tr></table>
 </div>
@@ -273,7 +273,7 @@ a:hover     { text-decoration: underline; }
 <div class="section">
   <div class="section-title">Neuigkeiten</div>
   <div class="section-body">
-    <div class="changelog"><div class="vdate">Version 1.2.1.1288 &mdash; 10.10.2026</div>
+    <div class="changelog"><div class="vdate">Version %TBVERSION% &mdash; 10.10.2026</div>
       FastCSVImport/Export &middot; Server-Aliase &middot; CloneTable mit Firebird
       Row-by-Row und Batch-API &middot; CSV Bulk Export mit Preset-Editor.</div>
     <div class="changelog"><div class="vdate">Version 1.2.1.1286 &mdash; 05.09.2026</div>

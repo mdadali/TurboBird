@@ -74,7 +74,7 @@ uses
   fserverregistry,
 
 
-  RxDBGrid,
+  RxDBGrid, HtmlView,
 
   //fmetaquerys,
 
@@ -113,7 +113,7 @@ uses
   , uAIContext
   , uAIContextImpl
   ,uBaseForm
-  ;
+  , HtmlGlobals;
 
 {$i turbocommon.inc}
 
@@ -129,6 +129,7 @@ type
     CurrentIBConnection: TIBDatabase;
     CurrentIBTransaction: TIBTransaction;
     grBoxObjectFilter: TGroupBox;
+    HtmlViewer1: THtmlViewer;
     Label1: TLabel;
     lmMaintenance: TMenuItem;
     lmBackupNew: TMenuItem;
@@ -327,6 +328,8 @@ type
     procedure FormClose(Sender: TObject; var CloseAction: TCloseAction);
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
+    procedure HtmlViewer1HotSpotClick(Sender: TObject; const SRC: ThtString;
+      var Handled: Boolean);
     //procedure HtmlViewer1HotSpotClick(Sender: TObject; const SRC: ThtString;
       //var Handled: Boolean);
     procedure ImNewFBFunctionClick(Sender: TObject);
@@ -683,13 +686,13 @@ begin
   IndexFile := ExtractFilePath(Application.ExeName) + PathDelim + 'data'  + PathDelim +  'help' + PathDelim + Language + PathDelim + 'index.html';
 
 
-  {if FileExists(IndexFile) then
+  if FileExists(IndexFile) then
     HtmlViewer1.LoadFromFile(IndexFile)
   else
     HtmlViewer1.LoadFromFile(
       IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + 'data' + PathDelim + 'help' + PathDelim + Language + PathDelim + 'filenotfound.html'
     );
-  }
+
 
   turbocommon.MainTreeView := tvMain;
 
@@ -730,12 +733,12 @@ begin
     frmUpdateChecker.PerformAutoSearch;
 end;
 
-{procedure TfmMain.HtmlViewer1HotSpotClick(Sender: TObject;
+procedure TfmMain.HtmlViewer1HotSpotClick(Sender: TObject;
   const SRC: ThtString; var Handled: Boolean);
 var
   htmlPath, LocalAction, UrlLower: string;
 begin
-  {htmlPath := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) +
+  htmlPath := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) +
               'data' + PathDelim + 'help' + PathDelim + Language + PathDelim;
   UrlLower := LowerCase(SRC);
 
@@ -841,8 +844,8 @@ begin
     OpenURL(SRC);
 
   Handled := true;
-  }
-end;  }
+
+end;
 
 
 procedure TfmMain.AppShowHint(var HintStr: string; var CanShow: Boolean; var HintInfo: THintInfo);

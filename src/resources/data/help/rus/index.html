@@ -54,7 +54,7 @@ a:hover     { text-decoration: underline; }
   vertical-align: top;
   text-align: center;
 }
-.card:hover { background: #fff5f5; border: 1px solid #D32F2F; cursor: hand; }
+.card:hover { background: #fff5f5; border: 1px solid #D32F2F; cursor: pointer; }
 .card-featured { border: 2px solid #1976D2; background: #f5f9ff; }
 .card-featured:hover { background: #eaf2ff; border-color: #0d47a1; }
 
@@ -91,10 +91,10 @@ a:hover     { text-decoration: underline; }
 
 <div class="header">
   <table><tr>
-    <td class="logo-cell"><img src="tb_transparent.ico" height="48" border="0" alt="TurboBird"></td>
+    <td class="logo-cell"><img src="turbobird.png" height="48" border="0" alt="TurboBird"></td>
     <td style="padding-left: 14px;">
       <h1>TurboBird</h1>
-      <div class="sub">Инструмент администратора Firebird &middot; Версия 1.2.1.1288 &middot; Сборка 2026-10-10</div>
+      <div class="sub">Инструмент администратора Firebird &middot; Версия %TBVERSION%</div>
     </td>
   </tr></table>
 </div>
@@ -277,7 +277,7 @@ a:hover     { text-decoration: underline; }
 <div class="section">
   <div class="section-title">Что нового</div>
   <div class="section-body">
-    <div class="changelog"><div class="vdate">Версия 1.2.1.1288 &mdash; 2026-10-10</div>
+    <div class="changelog"><div class="vdate">Версия %TBVERSION% &mdash; 2026-10-10</div>
       FastCSVImport/Export &middot; Псевдонимы серверов &middot; CloneTable с
       Firebird Row-by-Row и Batch API &middot; CSV Bulk Export с редактором
       предустановок.</div>

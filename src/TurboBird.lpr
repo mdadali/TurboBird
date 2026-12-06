@@ -18,7 +18,7 @@ uses
   {$ENDIF}
   Interfaces, // this includes the LCL widgetset
   Forms, Dialogs, Controls, IniFiles, abbrevia, ibexpress, pkg_gifanim, indylaz,
-  rxnew, jcuiscaler_rt, memdslaz, datetimectrls,
+  rxnew, FrameViewer09, jcuiscaler_rt, memdslaz, datetimectrls,
   runtimetypeinfocontrols, main, CreateDb, Reg, QueryWindow, ViewView,
   ViewTrigger, ViewSProc, ViewGen, NewGen, EnterPass, create_table_trigger,
   UDFInfo, ViewDomain, NewDomain, SysTables, newForeignKey, NewEditField, Calen,
