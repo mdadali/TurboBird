@@ -5,6 +5,7 @@ unit fFirebirdConfig;
 interface
 
 uses
+  LCLType,
   Classes, SysUtils, DB, BufDataset,  Forms, Controls,
   IniFiles, Graphics, Dialogs, StdCtrls, DBCtrls, DBGrids, ExtCtrls, Buttons,
   ComCtrls, IBDatabase, IBQuery, FileUtil, StrUtils, SynEdit,
@@ -76,6 +77,7 @@ type
     procedure FormClose(Sender: TObject; var CloseAction: TCloseAction);
     procedure FormShow(Sender: TObject);
     procedure SynEdit1Change(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   private
     FdbIndex: Integer;
     FFirebirdConfPath: string;
@@ -678,6 +680,22 @@ begin
 end;
 
 {$R *.lfm}
+procedure TfmFirebirdConfig.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if (ssCtrl in Shift) and
+    ((Key=VK_F4) or (Key=VK_W)) then
+  begin
+    if MessageDlg('Do you want to close this window?', mtConfirmation, [mbNo, mbYes], 0) = mrYes then
+    begin
+      // Close when pressing Ctrl-W or Ctrl-F4 (Cmd-W/Cmd-F4 on OSX)
+      Close;
+      if Assigned(Parent) then
+        Parent.Free;
+    end;
+  end;
+end;
+
 
 end.
 

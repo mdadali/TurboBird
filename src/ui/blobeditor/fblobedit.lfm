@@ -1,4 +1,6 @@
 object frmBlobEdit: TfrmBlobEdit
+  KeyPreview = True
+  OnKeyDown = FormKeyDown
   Left = 395
   Height = 534
   Top = 178

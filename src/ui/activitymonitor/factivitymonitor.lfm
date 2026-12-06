@@ -1,4 +1,6 @@
 object frmActivityMonitor: TfrmActivityMonitor
+  KeyPreview = True
+  OnKeyDown = FormKeyDown
   Left = 634
   Height = 673
   Top = 222

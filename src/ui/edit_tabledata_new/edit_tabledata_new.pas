@@ -5,6 +5,7 @@ unit edit_tabledata_new;
 interface
 
 uses
+  LCLType,
   Math, Variants, Classes, SysUtils, Forms, Controls, Graphics, Dialogs,
   ExtCtrls, DBGrids, DBCtrls, ComCtrls, StdCtrls, Buttons, Menus,
   DBDateTimePicker, RxDBGrid, DB, IBArrayGrid, IBDatabase, IBCustomDataSet,
@@ -74,6 +75,7 @@ type
     procedure lmExportDataAsMarkDownTableClick(Sender: TObject);
     procedure lmExportToClipboardClick(Sender: TObject);
     procedure lmStdExportFormatsClick(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   private
     FNodeInfos: TPNodeInfos;
     FDBIndex: Integer;
@@ -1151,6 +1153,22 @@ begin
 end;
 
 {$R *.lfm}
+procedure TfrmEditTableDataNew.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if (ssCtrl in Shift) and
+    ((Key=VK_F4) or (Key=VK_W)) then
+  begin
+    if MessageDlg('Do you want to close this window?', mtConfirmation, [mbNo, mbYes], 0) = mrYes then
+    begin
+      // Close when pressing Ctrl-W or Ctrl-F4 (Cmd-W/Cmd-F4 on OSX)
+      Close;
+      if Assigned(Parent) then
+        Parent.Free;
+    end;
+  end;
+end;
+
 
 end.
 

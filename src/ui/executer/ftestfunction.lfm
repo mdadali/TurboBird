@@ -1,4 +1,6 @@
 object frmTestFunction: TfrmTestFunction
+  KeyPreview = True
+  OnKeyDown = FormKeyDown
   Left = 389
   Height = 608
   Top = 124

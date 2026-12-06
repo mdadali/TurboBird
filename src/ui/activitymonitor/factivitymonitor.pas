@@ -5,6 +5,7 @@ unit fActivityMonitor;
 interface
 
 uses
+  LCLType,
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs,
   DBGrids, Grids, ExtCtrls, StdCtrls, ComCtrls, DB,
   IBDatabase, IBQuery, RxDBGrid,
@@ -66,6 +67,7 @@ type
                                            Column: TColumn; State: TGridDrawState);
     procedure grdTransactionsCellClick(Column: TColumn);
 
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   private
     FNodeInfos: TPNodeInfos;
     FDBIndex: Integer;
@@ -94,6 +96,22 @@ type
 implementation
 
 {$R *.lfm}
+procedure TfrmActivityMonitor.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if (ssCtrl in Shift) and
+    ((Key=VK_F4) or (Key=VK_W)) then
+  begin
+    if MessageDlg('Do you want to close this window?', mtConfirmation, [mbNo, mbYes], 0) = mrYes then
+    begin
+      // Close when pressing Ctrl-W or Ctrl-F4 (Cmd-W/Cmd-F4 on OSX)
+      Close;
+      if Assigned(Parent) then
+        Parent.Free;
+    end;
+  end;
+end;
+
 
 procedure TfrmActivityMonitor.Init(ANodeInfos: TPNodeInfos; dbIndex: Integer);
 begin

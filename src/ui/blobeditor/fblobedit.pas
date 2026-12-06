@@ -5,6 +5,7 @@ unit fblobedit;
 interface
 
 uses
+  LCLType,
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, Buttons,
   ComCtrls, StdCtrls, Menus, Grids, Math, SynEdit, ATBinHex, HtmlView, GifAnim,
   RichView, PtblRV, AbZBrows, IBDynamicGrid, DB, IBDatabase, IBQuery, IBTable,
@@ -54,6 +55,7 @@ type
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
     procedure tsGIFResize(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   private
     FNodeInfos: TPNodeInfos;
     FSelectedField: TField;
@@ -92,6 +94,22 @@ var
 implementation
 
 {$R *.lfm}
+procedure TfrmBlobEdit.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if (ssCtrl in Shift) and
+    ((Key=VK_F4) or (Key=VK_W)) then
+  begin
+    if MessageDlg('Do you want to close this window?', mtConfirmation, [mbNo, mbYes], 0) = mrYes then
+    begin
+      // Close when pressing Ctrl-W or Ctrl-F4 (Cmd-W/Cmd-F4 on OSX)
+      Close;
+      if Assigned(Parent) then
+        Parent.Free;
+    end;
+  end;
+end;
+
 
 { TfrmBlobEdit }
 

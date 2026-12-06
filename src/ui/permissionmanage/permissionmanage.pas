@@ -5,6 +5,7 @@ unit PermissionManage;
 interface
 
 uses
+  LCLType,
   Classes, SysUtils, FileUtil, LResources, Forms, Controls, Graphics, Dialogs,
   ComCtrls, StdCtrls, Buttons, CheckLst, ExtCtrls,
 
@@ -100,6 +101,7 @@ type
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormShow(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   private
     FNodeInfos: TPNodeInfos;
     FDBIndex: Integer;
@@ -1014,6 +1016,22 @@ begin
   end;
 end;
 
+
+procedure TfmPermissionManage.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if (ssCtrl in Shift) and
+    ((Key=VK_F4) or (Key=VK_W)) then
+  begin
+    if MessageDlg('Do you want to close this window?', mtConfirmation, [mbNo, mbYes], 0) = mrYes then
+    begin
+      // Close when pressing Ctrl-W or Ctrl-F4 (Cmd-W/Cmd-F4 on OSX)
+      Close;
+      if Assigned(Parent) then
+        Parent.Free;
+    end;
+  end;
+end;
 initialization
   {$I permissionmanage.lrs}
 

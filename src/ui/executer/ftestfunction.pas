@@ -5,6 +5,7 @@ unit fTestFunction;
 interface
 
 uses
+  LCLType,
   Classes, SysUtils, DB, BufDataset, Forms, Controls,
   Graphics, Dialogs, StdCtrls, DBCtrls, DBGrids, ExtCtrls, Buttons, ComCtrls,
   IBDatabase, IBQuery,
@@ -71,6 +72,7 @@ type
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
     procedure rgRoutineTypeClick(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   private
     FRoutineInfo: TRoutineInfo;
     FNodeInfos: TPNodeInfos;
@@ -94,6 +96,22 @@ implementation
 uses main;
 
 {$R *.lfm}
+procedure TfrmTestFunction.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if (ssCtrl in Shift) and
+    ((Key=VK_F4) or (Key=VK_W)) then
+  begin
+    if MessageDlg('Do you want to close this window?', mtConfirmation, [mbNo, mbYes], 0) = mrYes then
+    begin
+      // Close when pressing Ctrl-W or Ctrl-F4 (Cmd-W/Cmd-F4 on OSX)
+      Close;
+      if Assigned(Parent) then
+        Parent.Free;
+    end;
+  end;
+end;
+
 
 { TfrmTestFunction }
 

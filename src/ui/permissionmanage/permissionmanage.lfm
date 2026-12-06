@@ -1,4 +1,6 @@
 object fmPermissionManage: TfmPermissionManage
+  KeyPreview = True
+  OnKeyDown = FormKeyDown
   Left = 772
   Height = 504
   Top = 377

@@ -1,4 +1,6 @@
 object frmEditTableDataNew: TfrmEditTableDataNew
+  KeyPreview = True
+  OnKeyDown = FormKeyDown
   Left = 576
   Height = 507
   Top = 151

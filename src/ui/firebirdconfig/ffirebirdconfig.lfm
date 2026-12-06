@@ -1,4 +1,6 @@
 object fmFirebirdConfig: TfmFirebirdConfig
+  KeyPreview = True
+  OnKeyDown = FormKeyDown
   Left = 436
   Height = 538
   Top = 127
