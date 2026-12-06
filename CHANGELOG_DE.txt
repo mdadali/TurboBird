@@ -7,8 +7,7 @@ Neuigkeiten für TurboBird
 
 TurboBird v1.2.1.1290
 
-Build-Datum & -Zeit:
-
+Build-Datum & -Zeit: 06.12.2026, 16:15
 
 + Cross-RDBMS Data Transfer
   Vollständig neues, eigenständiges Modul für den Datentransfer zwischen unterschiedlichen Datenbanksystemen

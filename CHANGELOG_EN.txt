@@ -7,7 +7,7 @@ What's New in TurboBird
 
 TurboBird v1.2.1.1290
 
-Build Date & Time:
+Build Date & Time: 06.12.2026, 16:15
 
 
 + Cross-RDBMS Data Transfer
