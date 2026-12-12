@@ -5,7 +5,7 @@ object frmLoginServiceManager: TfrmLoginServiceManager
   Width = 388
   BorderIcons = [biMaximize]
   BorderStyle = bsDialog
-  Caption = 'Login FireBird Server'
+  Caption = 'Login Firebird Server'
   ClientHeight = 248
   ClientWidth = 388
   OnShow = FormShow

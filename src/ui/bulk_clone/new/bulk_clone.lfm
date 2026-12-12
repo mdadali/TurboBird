@@ -178,7 +178,7 @@ object frmBulkClone: TfrmBulkClone
         Top = 8
         Width = 458
         TabOrder = 1
-        Text = '/home/maurog/common/employee_ext.bin'
+        Text = ''
       end
       object edtExternalTableName: TEdit
         Left = 120

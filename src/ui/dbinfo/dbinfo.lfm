@@ -43,7 +43,7 @@ object fmDBInfo: TfmDBInfo
           Top = 1
           Width = 808
           Align = alClient
-          Caption = 'Database informations'
+          Caption = 'Database information'
           ClientHeight = 483
           ClientWidth = 806
           TabOrder = 0

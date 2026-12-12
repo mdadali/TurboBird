@@ -4,7 +4,7 @@ set -e
 
 PROJECT_NAME="TurboBird"
 BUILD_MODE="i386-darwin32-carbon-debug"
-FULL_VERSION="1.2.1.1290"
+FULL_VERSION="1.2.1.1292"
 
 STRIP=OFF
 COMPRESS=OFF

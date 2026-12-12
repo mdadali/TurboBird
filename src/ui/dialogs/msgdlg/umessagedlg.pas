@@ -43,9 +43,9 @@ begin
 
   case AKind of
     mkInfo:     Caption := 'Information';
-    mkWarning:  Caption := 'Warnung';
-    mkError:    Caption := 'Fehler';
-    mkQuestion: Caption := 'Frage';
+    mkWarning:  Caption := 'Warning';
+    mkError:    Caption := 'Error';
+    mkQuestion: Caption := 'Question';
   end;
 
   btnOK.Visible     := False;

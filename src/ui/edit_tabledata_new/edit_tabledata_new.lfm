@@ -347,7 +347,7 @@ object frmEditTableDataNew: TfrmEditTableDataNew
     object lmExportDataSet: TMenuItem
       Caption = 'Export to...'
       object lmStdExportFormats: TMenuItem
-        Caption = 'Standart Export Formats...'
+        Caption = 'Standard Export Formats...'
         OnClick = lmStdExportFormatsClick
       end
       object lmExportDataAsPDF: TMenuItem

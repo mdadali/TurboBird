@@ -57,7 +57,7 @@ object IBUpdateSQLEditorForm: TIBUpdateSQLEditorForm
           Height = 14
           Top = 18
           Width = 110
-          Caption = 'Updateable &Fields:'
+          Caption = 'Updatable &Fields:'
           ParentColor = False
         end
         object GenerateButton: TButton

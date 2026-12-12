@@ -32,7 +32,7 @@ inherited IBModifySQLEditorForm: TIBModifySQLEditorForm
         Height = 17
         Top = 224
         Width = 100
-        Caption = 'Updateable Fields'
+        Caption = 'Updatable Fields'
       end
       inherited Label4: TLabel
         Left = 7

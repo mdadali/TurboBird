@@ -1,7 +1,7 @@
 inherited fmReg: TfmReg
-  Left = 887
+  Left = 610
   Height = 541
-  Top = 269
+  Top = 257
   Width = 1031
   BorderStyle = bsSingle
   Caption = 'Register Firebird Database'
@@ -70278,10 +70278,10 @@ inherited fmReg: TfmReg
     0C80B85F866DD7CAA55DF0B79B2AC58E735DDDFFA2E3FAE285EB5EBBFCEEFBBD
     D5F25FFA5DDF97B75DFE04761A10822ADB2BEE0000000049454E44AE426082
   }
+  Position = poScreenCenter
   OnCreate = FormCreate
   OnDestroy = FormDestroy
   OnShow = FormShow
-  Position = poScreenCenter
   object Panel1: TPanel[0]
     Left = 0
     Height = 60
@@ -70290,6 +70290,7 @@ inherited fmReg: TfmReg
     Align = alBottom
     ClientHeight = 60
     ClientWidth = 1031
+    ParentBackground = False
     TabOrder = 0
     object bbTest: TBitBtn
       Left = 16
@@ -70299,8 +70300,8 @@ inherited fmReg: TfmReg
       Caption = 'Test connection'
       Color = clForm
       Kind = bkAll
-      OnClick = bbTestClick
       TabOrder = 0
+      OnClick = bbTestClick
     end
     object bbCancel: TBitBtn
       Left = 840
@@ -70398,8 +70399,8 @@ inherited fmReg: TfmReg
         FF00FFFFFF00A2AFA8279CA3A33C80808006FFFFFF00FFFFFF00FFFFFF00FFFF
         FF00FFFFFF00000000020000000400000002FFFFFF00FFFFFF00
       }
-      OnClick = bbRegClick
       TabOrder = 2
+      OnClick = bbRegClick
     end
   end
   object GroupBox1: TGroupBox[1]
@@ -70410,6 +70411,7 @@ inherited fmReg: TfmReg
     Caption = 'Database'
     ClientHeight = 428
     ClientWidth = 478
+    ParentBackground = False
     TabOrder = 1
     object Label1: TLabel
       Left = 13
@@ -70448,8 +70450,8 @@ inherited fmReg: TfmReg
       Top = 187
       Width = 27
       Caption = '....'
-      OnClick = btBrowseDBClick
       TabOrder = 1
+      OnClick = btBrowseDBClick
     end
     object edTitle: TEdit
       Left = 16
@@ -70460,13 +70462,12 @@ inherited fmReg: TfmReg
     end
     object cbCharset: TComboBox
       Left = 256
-      Height = 31
+      Height = 35
       Top = 236
       Width = 168
       ItemHeight = 20
       Style = csOwnerDrawFixed
       TabOrder = 3
-      Text = 'NONE'
     end
     object Label9: TLabel
       Left = 16
@@ -70561,9 +70562,9 @@ inherited fmReg: TfmReg
       Top = 40
       Width = 408
       ItemHeight = 18
-      OnChange = cboxServersChange
       Style = csOwnerDrawFixed
       TabOrder = 9
+      OnChange = cboxServersChange
     end
     object chkBoxConnectDBOnStart: TCheckBox
       Left = 319
@@ -70583,6 +70584,7 @@ inherited fmReg: TfmReg
     Caption = 'Firebird Client library'
     ClientHeight = 108
     ClientWidth = 478
+    ParentBackground = False
     TabOrder = 2
     object btnBrowseClient: TButton
       Left = 427
@@ -70590,8 +70592,8 @@ inherited fmReg: TfmReg
       Top = 19
       Width = 27
       Caption = '....'
-      OnClick = btnBrowseClientClick
       TabOrder = 0
+      OnClick = btnBrowseClientClick
     end
     object edtPort: TEdit
       Left = 312
@@ -70632,6 +70634,7 @@ inherited fmReg: TfmReg
     Height = 298
     Top = 166
     Width = 481
+    ParentBackground = False
     TabOrder = 3
   end
   inherited JCScaler1: TJCScaler[4]

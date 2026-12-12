@@ -71724,7 +71724,7 @@ object fmQueryWindow: TfmQueryWindow
     object lmExportDataSet: TMenuItem
       Caption = 'Export to...'
       object lmStdExportFormats: TMenuItem
-        Caption = 'Standart Export Formats...'
+        Caption = 'Standard Export Formats...'
         OnClick = lmStdExportFormatsClick
       end
       object lmExportDataAsPDF: TMenuItem
@@ -72582,7 +72582,7 @@ object fmQueryWindow: TfmQueryWindow
     Top = 408
   end
   object RxDBGridExportSpreadSheet1: TRxDBGridExportSpreadSheet
-    Caption = 'Export to speadsheet'
+    Caption = 'Export to spreadsheet'
     ShowSetupForm = True
     Options = []
     OpenAfterExport = True

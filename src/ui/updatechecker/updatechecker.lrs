@@ -11,9 +11,9 @@ LazarusResources.Add('TfrmUpdateChecker','FORMDATA',[
   +'xOptions'#4'Left'#2#0#6'Height'#3#25#1#3'Top'#2#0#5'Width'#3#144#1#5'Align'
   +#7#8'alClient'#7'Caption'#6#7'Options'#12'ClientHeight'#3#4#1#11'ClientWidth'
   +#3#142#1#8'TabOrder'#2#1#0#9'TCheckBox'#16'chkBoxAutoSearch'#4'Left'#2#16#6
-  +'Height'#2#24#3'Top'#2#8#5'Width'#3#221#0#7'Caption'#6#27'Auto Search on Pro'
-  +'gramstart'#8'OnChange'#7#22'chkBoxAutoSearchChange'#8'TabOrder'#2#0#0#0#9'T'
-  +'GroupBox'#18'grBoxAfterDownload'#4'Left'#2#16#6'Height'#3#176#0#3'Top'#2'0'
+  +'Height'#2#24#3'Top'#2#8#5'Width'#3#221#0#7'Caption'#6#28'Auto Search on pro'
+  +'gram start'#8'OnChange'#7#22'chkBoxAutoSearchChange'#8'TabOrder'#2#0#0#0#9
+  +'TGroupBox'#18'grBoxAfterDownload'#4'Left'#2#16#6'Height'#3#176#0#3'Top'#2'0'
   +#5'Width'#3'h'#1#7'Caption'#6#14'After Download'#12'ClientHeight'#3#155#0#11
   +'ClientWidth'#3'f'#1#8'TabOrder'#2#1#0#9'TCheckBox'#11'chkBoxUnzip'#4'Left'#2
   +#16#6'Height'#2#24#3'Top'#2#8#5'Width'#3#172#0#7'Caption'#6#20'Unzip after D'

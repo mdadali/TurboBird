@@ -68,6 +68,14 @@ type
   end;
 
 
+const
+  { Theme that a fresh install starts with, i.e. while the INI carries no
+    [UI] Theme yet. Without this the first section of theme.ini wins, and
+    that is [Default]. }
+  DefaultThemeName = 'Dark';
+
+
+
 var
   frmThemeSelector: TfrmThemeSelector;
 
@@ -131,13 +139,16 @@ begin
   for idx := 0 to Length(Themes) - 1 do
     cbThemes.Items.Add(Themes[idx].Name);
 
-    // Letztes Theme laden
+    // Letztes Theme laden; kennt die INI noch keins (Erststart), dann Dark
   idx := cbThemes.Items.IndexOf(ReadLastThemeFromIni());
 
-  if idx >= 0 then
-    cbThemes.ItemIndex := idx
-  else
-    cbThemes.ItemIndex := 0;
+  if idx < 0 then
+    idx := cbThemes.Items.IndexOf(DefaultThemeName);
+
+  if idx < 0 then
+    idx := 0;
+
+  cbThemes.ItemIndex := idx;
 
     // Live Preview beim Wechsel
   ApplyThemePreview(Themes[cbThemes.ItemIndex], Self);
@@ -314,7 +325,7 @@ end;
 function TfrmThemeSelector.ReadLastThemeFromIni: string;
 begin
   Result := '';
-  Result := turbocommon.fIniFile.ReadString('UI', 'Theme', '');
+  Result := turbocommon.fIniFile.ReadString('UI', 'Theme', DefaultThemeName);
 end;
 
 procedure TfrmThemeSelector.SaveLastThemeToIni(const ThemeName: string);

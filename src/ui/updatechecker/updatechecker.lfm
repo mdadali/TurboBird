@@ -44,7 +44,7 @@ object frmUpdateChecker: TfrmUpdateChecker
       Height = 24
       Top = 8
       Width = 221
-      Caption = 'Auto Search on Programstart'
+      Caption = 'Auto Search on program start'
       OnChange = chkBoxAutoSearchChange
       TabOrder = 0
     end

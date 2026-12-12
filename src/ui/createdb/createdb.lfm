@@ -27,7 +27,7 @@ object fmCreateDB: TfmCreateDB
       Top = 8
       Width = 91
       Cancel = True
-      Caption = 'Exit'
+      Caption = 'Cancel'
       Color = clForm
       Kind = bkCancel
       ModalResult = 2

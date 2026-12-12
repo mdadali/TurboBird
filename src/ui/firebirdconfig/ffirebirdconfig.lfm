@@ -75,7 +75,7 @@ object fmFirebirdConfig: TfmFirebirdConfig
       Height = 19
       Top = 4
       Width = 147
-      Caption = 'FireBird Server Version:'
+      Caption = 'Firebird Server Version:'
       ParentColor = False
     end
     object lbServerVersion: TLabel
@@ -113,7 +113,7 @@ object fmFirebirdConfig: TfmFirebirdConfig
     TabIndex = 0
     TabOrder = 1
     object tsFB4Config: TTabSheet
-      Caption = 'FireBird Configuration'
+      Caption = 'Firebird Configuration'
       ClientHeight = 483
       ClientWidth = 870
       TabVisible = False
@@ -266,7 +266,7 @@ object fmFirebirdConfig: TfmFirebirdConfig
       end
     end
     object tsFB3Config: TTabSheet
-      Caption = 'FireBird Configuration'
+      Caption = 'Firebird Configuration'
       ClientHeight = 483
       ClientWidth = 870
       TabVisible = False

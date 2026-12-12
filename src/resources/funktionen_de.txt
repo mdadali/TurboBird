@@ -1,0 +1,325 @@
+TURBOBIRD – FUNKTIONSÜBERSICHT
+================================
+
+VERWALTUNG
+------------------------------
+
+-- Initiale Firebird-Client-Bibliothek
+   Beim ersten Start öffnet sich ein Dialog, der eine initiale Client-Bibliothek
+   verlangt. Man kann sie automatisch suchen lassen oder über eine Schaltfläche
+   selbst nach der fbclient-Datei suchen. Diese Bibliothek dient als Initiallib
+   und kann später in der Serverregistrierung je nach Serverversion überschrieben
+   oder beibehalten werden. Der Vorgang lässt sich auf Wunsch abbrechen – dann
+   setzt man die Client-Bibliothek später in der Serverregistrierung.
+
+-- Serverregistrierung (Register Server)
+   Der zweite Schritt: Hier werden die verschiedenen Server registriert. Für
+   Server können auch Aliasnamen verwendet werden, sodass sich innerhalb einer
+   TurboBird-Instanz derselbe Server mehrfach für unterschiedliche Projekte
+   registrieren lässt. Jeder Server erhält seine eigene Client-Bibliothek, die
+   von den zugehörigen Datenbanken geerbt wird.
+   Weitere Funktionen der Serverregistrierung:
+     · Rename Server          – registrierten Server umbenennen
+     · Clone Server...        – kompletten Server-Datensatz duplizieren
+     · Set FireBird Client... – Client-Bibliothek jederzeit wechseln; der Dialog
+                                erkennt installierte Firebird-Versionen automatisch
+     · Refresh                – Server neu einlesen
+
+-- Datenbankregistrierung (DB Registry)
+   Unterhalb des markierten Servers werden im Baum die Datenbanken registriert.
+   Auch hier lässt sich dieselbe Datenbank mehrfach mit unterschiedlichen
+   Aliasen registrieren – etwa für getrennte Projekte. Die Server-Registrierung
+   ist Pflicht: Datenbanken werden nicht mehr automatisch aus dem Connection-
+   String abgeleitet, sondern liegen immer unter einem registrierten Server.
+   Weitere Funktionen:
+     · Clone DB-Registry     – komplette Datenbankregistrierung duplizieren
+     · Edit DB Registration  – Eintrag bearbeiten
+     · Unregister Database   – Datenbank abmelden
+     · Connect As            – unter anderem Benutzer verbinden
+     · Disconnect            – Verbindung trennen (einzeln oder alle Fenster)
+
+-- Transaktionskonfiguration (Transaction Config)
+   Transaktionen lassen sich auf Datenbankebene konfigurieren; die Maske ist
+   direkt in die Datenbankregistrierung integriert.
+
+-- Datenbank erstellen (Create DB)
+   Hier werden Datenbanken tatsächlich angelegt; anschließend können sie mit
+   einem Mausklick registriert werden.
+
+-- Datenbank wiederherstellen (Restore DB)
+   Mehrfachdateienfähig: mehrere Backup-Dateien lassen sich zu einer Datenbank
+   zusammenführen.
+
+-- Backup
+   Erstellt Sicherungen der Datenbanken.
+
+-- Tabellenverwaltung / Neue Tabelle (Table Management / New Table)
+   Neue Tabellen erstellen und vorhandene bearbeiten. Die Tabellenverwaltung ist
+   vollständig: Indizes, Fremdschlüssel, References, Trigger – alles, was Firebird
+   anbietet, lässt sich hier anlegen und bearbeiten.
+
+-- Firebird-Objekte
+   TurboBird bietet praktisch alle Firebird-Objekte von Version 1 bis 6 an.
+   Alle Objekte können angelegt, bearbeitet, gelöscht und angezeigt werden.
+   Case-sensitive Firebird-Bezeichner werden vollständig unterstützt.
+
+   Datentypen werden zur Laufzeit dynamisch geladen – dadurch ist TurboBird
+   weitgehend versionsunabhängig. Arrays und DateTimeWithTimeZone werden über
+   die Komponente TSQLQueryExt auch im DBGrid dargestellt.
+
+   Objektgruppen und Aktionen im Baum:
+     · Tabellen      – New Table, Table Management, View/Edit Tabledata,
+                       View Data, Extract Tabledata,
+                       Extract TableMetadata (Quoted / UnQuoted),
+                       Extract Tablefields, Script Table As
+                       (Create / Insert / Update / Drop)
+     · Sequenzen     – Create new Sequence, View Sequence, Set Sequence Value,
+                       Create Auto increment Trigger, Get increment SQL,
+                       Drop Sequence
+     · Views         – Create New View, Display View DDL, Edit View, Drop View
+     · Prozeduren    – New Procedure, View/Edit Stored Procedure,
+                       Call procedure, Drop Stored Procedure
+     · Trigger       – Create Trigger, View Trigger, Edit Trigger,
+                       Activate/DeActivate Trigger, Drop Trigger
+     · Domains       – New Domain, Domain Info, Drop Domain
+     · Rollen        – Add New Role, Drop Role, Show permissions,
+                       Permission Management, Copy Role permission to
+     · Benutzer      – Create New User, Change password, Show Permissions,
+                       Permission Management, Copy User Permission To,
+                       Drop User. Bei Firebird < 3 wird automatisch eine Role
+                       DUMMYROLE (ohne Rechte) angelegt und neuen Usern
+                       zugewiesen
+     · Exceptions    – Add New Exception, Script, Edit, Drop Exception
+     · UDFs          – New/Edit/View/Drop/Test UDF-Function
+     · Firebird-Funktionen – New/Edit/View/Drop/Test FireBird Function
+     · UDRs          – New/Edit/Drop/Test UDR-Function und UDR-Procedure
+     · Packages      – Create Demo Package, Edit Package, Package Editor,
+                       Drop Package sowie Package-Function/-Procedure und
+                       Package-UDR-Function/-Procedure jeweils mit
+                       Get / Drop / Test
+
+   Der Firebird-LoginPrompt ist aktiviert: fehlende Zugangsdaten werden beim
+   Verbinden abgefragt. Passwörter landen für die Dauer der Sitzung im
+   Session-Passwort-Cache, damit sie nicht bei jedem Fenster neu eingegeben
+   werden müssen.
+
+-- SQLMonitor
+   Ein richtiger IBX-Datenbank-Tracer: Er protokolliert alles, und zeitkritische
+   bzw. lang laufende Queries werden rot markiert. Der Local SQLMonitor ist
+   zusätzlich über eigene Abschnitte in der INI-Datei konfigurierbar.
+
+-- ActivityMonitor
+   Zeigt Transaktionen und Statements pro Datenbank. Beides lässt sich hier
+   gezielt beenden (killen).
+
+-- Baum-Filter
+   Filtert den Objektbaum nach Objekttypen, damit auch Datenbanken mit hunderten
+   Objekten übersichtlich bleiben.
+
+-- Theme-Manager
+   Über Options → Theme: Farben, Schriftarten und Größen der Oberfläche anpassen.
+   Die Werte liegen in der INI-Datei (Abschnitt [IBMG], z. B. BackgroundColor,
+   TextColor, ButtonColor, FontName, FontSize, FontStyle).
+
+-- Editor Font
+   Schriftart und -größe des SQL-Editors über Options → Editor Font.
+
+-- Check for Update
+   Der Update-Checker zeigt die aktuelle Version an und prüft auf Wunsch oder
+   automatisch beim Programmstart nach einer neueren (Option "Auto Search on
+   Programstart"). Nach dem Herunterladen kann er das Archiv entpacken, die neue
+   Version starten, die laufende Instanz schließen und die alte Version beim
+   nächsten Start löschen. Erreichbar über Options → Check for Update.
+
+-- HTML-Hilfesystem
+   Ein einfaches Hilfesystem ist in den Haupt-Tab integriert.
+
+
+TOOLS
+------------------------------
+
+-- Buildin-Tools-Menü
+   Zentraler Einstieg in die integrierten Werkzeuge:
+     · Data Editor
+     · Bulk Clone
+     · DBReader
+     · Cross-RDBMS Transfer
+     · PascalScript Studio
+     · SQL Select Parser
+     · SQL Monitor
+
+-- DB-Tools
+   Werkzeuge direkt am Datenbankknoten:
+     · MWA DBAdmin        – Datenbankadministrator (Tony Whyman / MWA Software)
+     · MWA ScriptEngine   – Skript-Engine auf Basis des IBX-Scripters, öffnet als
+                            eigener Tab zur Datenbank
+     · MWA Backup / MWA Restore – Backup und Restore über die MWA-Komponenten
+     · Recalculate Indexes – Indizes neu berechnen
+     · ScriptDB           – Datenbank als Skript ausgeben
+     · DB Info            – Informationen zur Datenbank
+     · Backup/Restore     – Standard-Backup und -Restore
+     · SweepDB            – Sweep ausführen
+     · Activity Monitor   – Transaktionen und Statements überwachen
+     · Transaction Config – Transaktionseinstellungen
+
+-- QueryWindow
+   Es können mehrere QueryWindows gleichzeitig geöffnet werden. Der Query-Editor
+   bringt eine einfache Autovervollständigung mit: Mit Strg + Leertaste werden je
+   nach Cursorposition Tabellennamen, Felder und Operatoren automatisch
+   eingeblendet. Case-sensitive Bezeichner werden dabei korrekt behandelt.
+
+   Innerhalb eines QueryWindow sind diese Werkzeuge aufrufbar:
+     · SQL-Skripte laden und ausführen
+     · SQL-Skripte in Dateien speichern
+     · SQL-History
+     · Visueller QueryBuilder (aus den erstellten Queries lassen sich direkt
+       Views generieren)
+     · IBX SQL Builder
+     · Datenexport: Rechtsklick auf das Daten-Grid → "Export to ..."
+       (14 Formate, siehe Abschnitt DATENEXPORT)
+
+-- PascalScriptStudio (PSS)
+   Laufzeit-Formdesigner mit Drag & Drop und PascalScript-Codegenerator.
+   Der Editor unterstützt Watches, Breakpoints, Step-in, Run und farbige
+   Zeilenmarkierung.
+
+   Formulare als eigene Objekte im Baum:
+   Wird ein Formular im Formularverzeichnis der Datenbank abgelegt, erscheint es
+   automatisch als Objekt unter dem Knoten "Forms" des jeweiligen
+   Datenbankknotens – genau wie ein Firebird-Objekt, ohne Import und ohne
+   Registrierung. Erwartet wird ein Unterverzeichnis mit dem Formularnamen, das
+   die Dateien <Formname>.cfrm und <Formname>.rops enthält:
+      <ExeDir>/data/PSStudio/Forms/<ServerAlias>/<DBAlias>/<Formname>/
+   Das Verzeichnis legt TurboBird selbst an. Formulare werden also pro Server und
+   pro Datenbank getrennt gehalten.
+
+   Aktionen im Baum:
+     · Doppelklick auf den Formnamen führt das Formular als Skript direkt aus
+     · Rechtsklick → "New Form"      – neues Formular im Designer anlegen
+     · Rechtsklick → "Edit Form"     – bestehendes Formular im PSS öffnen
+     · Rechtsklick → "Execute Form"  – Formular ausführen
+
+
+DATENEXPORT
+------------------------------
+
+Rechtsklick auf ein Daten-Grid (im QueryWindow, in EditTableData, im Daten-Editor
+und im QueryBuilder) öffnet das Menü "Export to ...". Es bietet 14 Formate in zwei
+Gruppen:
+
+   Standard-Exportformate (FPC-Exporter, Dialog "Standard Export Formats..."):
+     1. CSV              – komma-/trennzeichensepariert, konfigurierbar
+     2. Fixed            – Festbreitenformat
+     3. SimpleXml        – schlichtes XML
+     4. XMLXSD           – XML nach Schema (XSD)
+     5. SimpleJSON       – schlichtes JSON
+     6. SQL              – SQL-INSERT-Anweisungen
+     7. TeX              – LaTeX-Tabelle
+     8. RTF              – Rich Text Format
+     9. DBF              – dBASE-Datei
+
+   Direkte Formate (eigene Menüpunkte):
+    10. PDF             – über den Grid-Exporter, mit Kopf- und Seitenlayout
+    11. Spreadsheet     – Tabellendokument für Tabellenkalkulation
+    12. Markdown Table  – Markdown-Tabelle, z. B. für Dokumentationen
+    13. HTML            – HTML-Tabelle
+    14. Clipboard       – Daten in die Zwischenablage (Zeilenzahl über die
+                          INI-Option ClipboardExport/MaxExportRows begrenzbar)
+
+Zusätzlich steht "Print ..." für den direkten Ausdruck des Grids bereit.
+
+Alle Exporte gehen vom aktuell gefüllten DataSet aus – was im Grid sichtbar ist,
+wird exportiert; bei leeren DataSets meldet TurboBird das und bricht ab.
+
+
+DATENHANDLING
+------------------------------
+
+-- DataEditor
+   Liest und schreibt mehrere Datenformate, darunter CSV, DBF und
+   Excel-Worksheets. Gelesene Daten lassen sich direkt im Grid bearbeiten und
+   wieder speichern. Zusätzlich können gelesene Daten als Firebird-Native-Table
+   oder als External Table importiert werden. Direkter Zugriff auf Firebird-
+   Tabellen per Rechtsklick: "View in Data Editor" (Read-Only) und
+   "Edit in Data Editor" (Read-Write). Export in alle verfügbaren Formate
+   (CSV, JSON, HTML, PDF, Spreadsheet u. a.). DataEditor ist damit praktisch die
+   Import- und Export-Schnittstelle zwischen verschiedenen Dateiformaten und
+   Firebird. Der Datenexport steht hier wie in jedem Grid zur Verfügung
+   (14 Formate, siehe Abschnitt DATENEXPORT).
+   FORMELN: Formel-Unterstützung mit $1-Platzhalter (z. B. $1 * 1.1, UPPER($1)),
+   optional zuschaltbar beim Export.
+
+-- CloneTable
+   Kopiert bzw. klont Firebird-Tabellen server- und datenbankübergreifend.
+   Kopierrichtungen: FB → FB (lokal sowie Cross-Database/Cross-Server),
+   FB → External Table (Binärformat), External Table → FB.
+   CloneTable bietet fünf Kopiermethoden – je nach Situation die passende:
+     1. Insert … Select      – gleiche Datenbank, die schnellste Methode
+                               (auf dem Testsystem bis ~220.000 Sätze/s)
+     2. Row-by-Row lokal     – gleiche Datenbank, zeilenweise
+     3. Execute Block        – serverseitig, Cross-DB
+                               (auf dem Testsystem bis ~4.600 Sätze/s)
+     4. Row-by-Row Cross     – zeilenweise über Servergrenzen
+     5. Firebird-API (FBIntf)– verarbeitet auch Arrays und BLOBs
+   Die passende Methode wird nach Serverversion und Feldtypen gewählt; bei Arrays
+   und BLOBs wird automatisch auf die API-Methode umgeschaltet. Nicht
+   unterstützte Feldtypen werden vor dem Start in der Feldauswahl markiert und
+   können gezielt abgewählt werden. Ein Row-by-Row-Modus lässt sich bei Bedarf
+   erzwingen. Batch-Verarbeitung mit konfigurierbarer Größe, Fortschrittsanzeige
+   mit Zeitmessung und Geschwindigkeit, wahlweise nur Tabellenstruktur oder
+   inklusive Daten.
+   FORMELN: Formel-Unterstützung mit $1-Platzhalter für Transformationen beim
+   Kopieren (z. B. $1 * 1.1, UPPER($1)); ein Testformel-Generator hilft beim
+   schnellen Ausprobieren.
+
+-- CSV Bulk Export
+   Exportiert Firebird-Tabellen als CSV-Dateien – schnell, weil die Formatierung
+   serverseitig erfolgt. Batch-Verarbeitung mit konfigurierbarer Größe, gepufferter
+   Schreibstream für optimale Geschwindigkeit, Fortschrittsanzeige mit Zeitmessung
+   und Statistik.
+   Neun mitgelieferte Presets: CSV Quoted, CSV Unquoted (numeric only),
+   CSV German, CSV Header Quoted, CSV Data Quoted, TSV Quoted, Pipe Quoted,
+   Fixed Format und JSON Export.
+   Pro Preset konfigurierbar: Separator, Dezimaltrennzeichen, Quote-Zeichen,
+   Zeilenende (CRLF, LF, CR oder System), Header ein/aus (gequotet oder roh),
+   Daten gequotet oder roh, gezieltes Überspringen von Problemfeldern (Arrays,
+   BLOBs), Darstellung von Boolean (TRUE/FALSE) und FORMELN PRO DATENTYP.
+   Preset-Editor: Das aktuelle Preset lässt sich direkt aus dem Exporter heraus
+   bearbeiten und speichern; danach werden die Presets automatisch neu geladen und
+   die Vorschau aktualisiert.
+   Preset-Validator warnt vor kritischen Konfigurationen: ERROR bei Single-Quote
+   als Quote-Zeichen (SQL-Konflikt), bei Separator = Quote-Zeichen und bei
+   Separator = Dezimaltrennzeichen; WARNING bei ungequoteten Feldern mit Freitext
+   (Datenverlust-Risiko), bei Separator in Formeln, bei unbalancierten Quotes in
+   Formeln und bei Formeln ohne $1-Platzhalter.
+   Export-Report enthält Preset-Name und -Beschreibung, den vollständigen
+   Preset-Dateiinhalt mit BEGIN/END-Markern, Client-Lib- und Server-Version sowie
+   die Umgebungsinformationen (OS, CPU, RAM, Disk).
+   FORMELN: Formeln pro Datentyp, mit $1-Platzhalter für das Feld (z. B.
+   BLOB-Kürzung über SUBSTRING($1, 1, 200)).
+
+-- Create Table from DataSet
+   Erstellt aus CSV-, JSON- oder Excel-Daten direkt eine Firebird-Tabelle.
+   Aufruf aus dem Data Editor über "Create Table"; Auswahl von Server, Datenbank
+   und Tabellenname, Felder per Checkbox wählbar, wahlweise nur die Struktur oder
+   inklusive Daten, Batch-Verarbeitung mit Fortschrittsdialog.
+   FORMELN: Formel-Unterstützung optional, mit $1-Platzhalter pro Feld.
+
+-- DBReader
+   Ein Datenrettungswerkzeug. DBReader liest Datenbankdateien direkt auf
+   Dateiebene – ohne laufenden Server, ohne Client-Bibliothek und ohne ODBC.
+   Dadurch kommt es auch an Daten, die der Firebird-Server selbst nicht mehr
+   öffnen kann, etwa bei beschädigter Datenbankstruktur. Aus den geretteten Daten
+   lässt sich direkt eine Firebird-Tabelle erzeugen, inklusive passender
+   Feldtypen und Datenübernahme.
+
+-- Cross-RDBMS Data Transfer
+   Vollständig eigenständiges Modul für den Datentransfer zwischen
+   unterschiedlichen Datenbanksystemen. Unterstützte Datenbanken: Firebird,
+   SQLite, MySQL/MariaDB, PostgreSQL, MSSQL, Oracle, Sybase und ODBC.
+   Getestete Transfer-Routen: Firebird → SQLite, Firebird → PostgreSQL,
+   PostgreSQL → Firebird, Firebird → MySQL sowie ODBC.SQLite, ODBC.PostgreSQL und
+   ODBC.MySQL8.
+   FORMELN: Serverseitige Datentransformation über Formeln mit
+   $1-Platzhalter – Umrechnung und Anpassung der Werte passieren auf dem Server,
+   nicht erst auf dem Client.

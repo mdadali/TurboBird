@@ -1,13 +1,13 @@
 object fmServerRegistry: TfmServerRegistry
-  Left = 562
-  Height = 786
-  Top = 120
-  Width = 815
+  Left = 499
+  Height = 388
+  Top = 161
+  Width = 906
   BorderIcons = []
   BorderStyle = bsDialog
   Caption = 'Server Registration'
-  ClientHeight = 786
-  ClientWidth = 815
+  ClientHeight = 388
+  ClientWidth = 906
   Icon.Data = {
     7B4F22000000010001000000000001002000654F22001600000089504E470D0A
     1A0A0000000D49484452000004000000040008060000007F1D2B8300224F2C49
@@ -70278,42 +70278,45 @@ object fmServerRegistry: TfmServerRegistry
     0C80B85F866DD7CAA55DF0B79B2AC58E735DDDFFA2E3FAE285EB5EBBFCEEFBBD
     D5F25FFA5DDF97B75DFE04761A10822ADB2BEE0000000049454E44AE426082
   }
-  OnCreate = FormCreate
-  OnShow = FormShow
   Position = poMainFormCenter
   ShowHint = True
-  LCLVersion = '2.2.6.0'
-  object GroupBox1: TGroupBox
+  LCLVersion = '4.8.0.0'
+  OnCreate = FormCreate
+  OnShow = FormShow
+  object geBoxMain: TGroupBox
     Left = 0
-    Height = 737
+    Height = 344
     Top = 0
-    Width = 815
-    Align = alClient
-    ClientHeight = 733
-    ClientWidth = 811
+    Width = 906
+    Align = alTop
+    ClientHeight = 342
+    ClientWidth = 904
     TabOrder = 0
-    OnClick = GroupBox1Click
+    OnClick = geBoxMainClick
     object cbServerAlias: TComboBox
       Left = 192
-      Height = 32
+      Height = 35
+      Hint = 'Any name you like - it is only the label in the object tree. The same server can be registered several times under different aliases.'
       Top = 16
-      Width = 248
+      Width = 618
       ItemHeight = 18
-      OnChange = cbServerAliasChange
+      ParentShowHint = False
+      ShowHint = True
       Style = csOwnerDrawFixed
       TabOrder = 0
+      OnChange = cbServerAliasChange
     end
     object Label1: TLabel
       Left = 20
-      Height = 18
+      Height = 19
       Top = 21
-      Width = 71
+      Width = 73
       Caption = 'Server Alias'
       ParentColor = False
     end
     object lbHost: TLabel
       Left = 20
-      Height = 18
+      Height = 19
       Top = 64
       Width = 29
       Caption = 'Host'
@@ -70321,52 +70324,51 @@ object fmServerRegistry: TfmServerRegistry
     end
     object edtServerName: TEdit
       Left = 192
-      Height = 32
+      Height = 31
+      Hint = 'Where the Firebird server runs. localhost is this computer.'
       Top = 64
       Width = 248
-      OnChange = edtServerNameChange
-      TabOrder = 8
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 7
       Text = 'localhost'
+      OnChange = edtServerNameChange
     end
     object Label3: TLabel
       Left = 20
-      Height = 18
-      Top = 160
-      Width = 64
+      Height = 19
+      Top = 200
+      Width = 65
       Caption = 'Username'
       ParentColor = False
     end
     object edtUserName: TEdit
       Left = 192
-      Height = 32
-      Top = 160
+      Height = 31
+      Hint = 'Firebird user name. The default administrator is SYSDBA.'
+      Top = 200
       Width = 248
-      OnChange = edtUserNameChange
+      ParentShowHint = False
+      ShowHint = True
       TabOrder = 4
       Text = 'SYSDBA'
-    end
-    object edtRole: TEdit
-      Left = 192
-      Height = 32
-      Top = 288
-      Width = 248
-      OnChange = edtRoleChange
-      TabOrder = 7
+      OnChange = edtUserNameChange
     end
     object lbPassword: TLabel
-      Left = 20
-      Height = 18
-      Top = 208
-      Width = 59
+      Left = 480
+      Height = 19
+      Top = 200
+      Width = 58
       Caption = 'Password'
       ParentColor = False
       OnClick = lbPasswordClick
     end
     object cbProtocol: TComboBox
-      Left = 192
-      Height = 32
-      Top = 112
-      Width = 92
+      Left = 528
+      Height = 31
+      Hint = 'Connection protocol. TCP is the normal choice.'
+      Top = 64
+      Width = 144
       ItemHeight = 20
       ItemIndex = 0
       Items.Strings = (
@@ -70380,337 +70382,191 @@ object fmServerRegistry: TfmServerRegistry
         'wnet'
         'xnet'
       )
-      OnChange = cbProtocolChange
+      ParentShowHint = False
+      ShowHint = True
       Style = csOwnerDrawFixed
       TabOrder = 3
       Text = 'TCP'
-    end
-    object Label5: TLabel
-      Left = 20
-      Height = 18
-      Top = 288
-      Width = 27
-      Caption = 'Role'
-      ParentColor = False
+      OnChange = cbProtocolChange
     end
     object edtPassword: TEdit
-      Left = 192
-      Height = 32
-      Top = 208
-      Width = 248
+      Left = 582
+      Height = 31
+      Hint = 'Password of this user. It is only stored if you tick the box below.'
+      Top = 200
+      Width = 298
       EchoMode = emPassword
-      OnChange = edtPasswordChange
+      ParentShowHint = False
       PasswordChar = '*'
+      ShowHint = True
       TabOrder = 5
+      OnChange = edtPasswordChange
     end
     object Label6: TLabel
-      Left = 20
-      Height = 18
-      Top = 112
+      Left = 464
+      Height = 19
+      Top = 64
       Width = 51
       Caption = 'Protocol'
       ParentColor = False
     end
     object cbCharset: TComboBox
       Left = 192
-      Height = 32
-      Top = 336
-      Width = 252
-      ItemHeight = 18
-      OnChange = cbCharsetChange
+      Height = 35
+      Hint = 'Character set for the connection, for example UTF8.'
+      Top = 264
+      Width = 248
+      ItemHeight = 0
+      ParentShowHint = False
+      ShowHint = True
       Style = csDropDownList
-      TabOrder = 9
+      TabOrder = 8
+      OnChange = cbCharsetChange
     end
     object edtClientLibraryPath: TEdit
       Left = 192
-      Height = 32
-      Top = 392
-      Width = 529
-      OnChange = edtClientLibraryPathChange
+      Height = 31
+      Hint = 'Firebird client library used for this server. Leave empty to use the library that was set at startup.'
+      Top = 112
+      Width = 649
+      ParentShowHint = False
+      ShowHint = True
       TabStop = False
-      TabOrder = 12
+      TabOrder = 10
+      OnChange = edtClientLibraryPathChange
     end
     object Label7: TLabel
-      Left = 20
-      Height = 18
-      Top = 336
+      Left = 19
+      Height = 19
+      Top = 264
       Width = 48
       Caption = 'Charset'
       ParentColor = False
     end
     object Label8: TLabel
-      Left = 20
-      Height = 18
-      Top = 392
-      Width = 74
-      Caption = 'Clientlibrary'
+      Left = 19
+      Height = 19
+      Top = 104
+      Width = 77
+      Caption = 'Client library'
       ParentColor = False
     end
     object chkSavePassword: TCheckBox
-      Left = 192
-      Height = 22
-      Top = 248
-      Width = 115
+      Left = 584
+      Height = 21
+      Top = 240
+      Width = 114
       Caption = 'Save Password'
       TabOrder = 6
     end
     object btnClientLib: TButton
-      Left = 736
+      Left = 848
       Height = 24
-      Top = 392
+      Top = 112
       Width = 32
       Caption = '...'
+      TabOrder = 9
       OnClick = btnClientLibClick
-      TabOrder = 10
     end
     object edtPort: TEdit
-      Left = 360
-      Height = 32
-      Top = 112
-      Width = 80
-      OnChange = edtPortChange
-      TabOrder = 14
+      Left = 752
+      Height = 31
+      Hint = 'Default is 3050. If several Firebird versions run on this machine, each one usually listens on its own port.'
+      Top = 64
+      Width = 88
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 11
       Text = '3050'
+      OnChange = edtPortChange
     end
     object Label9: TLabel
-      Left = 312
-      Height = 18
-      Top = 115
-      Width = 26
+      Left = 704
+      Height = 19
+      Top = 64
+      Width = 27
       Caption = 'Port'
       ParentColor = False
     end
-    object lbFBConfigFile: TLabel
-      Left = 20
-      Height = 18
-      Top = 520
-      Width = 65
-      Caption = 'Config File'
-      ParentColor = False
-    end
-    object edtConfigFilePath: TEdit
-      Left = 193
-      Height = 32
-      Top = 520
-      Width = 531
-      OnChange = edtConfigFilePathChange
-      ParentFont = False
-      ParentShowHint = False
-      ReadOnly = True
-      ShowHint = True
-      TabOrder = 13
-    end
-    object btnfirebirdconffile: TButton
-      Left = 736
-      Height = 25
-      Top = 520
-      Width = 32
-      Caption = '...'
-      OnClick = btnfirebirdconffileClick
-      TabOrder = 11
-    end
     object btnRegisterServer: TButton
-      Left = 448
+      Left = 824
       Height = 25
       Hint = 'Add new Server'
       Top = 21
       Width = 24
       Caption = '+'
-      OnClick = btnRegisterServerClick
       TabOrder = 1
+      OnClick = btnRegisterServerClick
     end
     object btnUnRegisterServer: TButton
-      Left = 480
+      Left = 857
       Height = 25
       Hint = 'Delete Selected Server'
       Top = 21
       Width = 23
       Caption = '-'
-      OnClick = btnUnRegisterServerClick
       TabOrder = 2
-    end
-    object lbPortInfo: TLabel
-      Left = 448
-      Height = 18
-      Top = 112
-      Width = 54
-      Caption = 'Port Info'
-      ParentColor = False
-    end
-    object lbDescription: TLabel
-      Left = 448
-      Height = 18
-      Top = 144
-      Width = 66
-      Caption = 'Description'
-      Font.Style = [fsItalic]
-      ParentColor = False
-      ParentFont = False
+      OnClick = btnUnRegisterServerClick
     end
     object cboxLoadRegisteredClientLib: TCheckBox
-      Left = 192
-      Height = 22
-      Top = 432
-      Width = 248
-      Caption = 'Load registered FireBird Clientlibrary'
-      OnChange = cboxLoadRegisteredClientLibChange
-      TabOrder = 15
-    end
-    object Label10: TLabel
-      Left = 20
-      Height = 18
-      Top = 568
-      Width = 154
-      Caption = 'Connection Timeout (ms)'
-      ParentColor = False
-    end
-    object edtConnectionTimeout: TEdit
-      Left = 192
-      Height = 32
-      Top = 568
-      Width = 80
-      TabOrder = 16
-      Text = '2000'
-    end
-    object Label11: TLabel
-      Left = 328
-      Height = 18
-      Top = 568
-      Width = 73
-      Caption = 'Retry Count'
-      ParentColor = False
-    end
-    object edtRetryCount: TEdit
-      Left = 423
-      Height = 32
-      Top = 568
-      Width = 80
-      TabOrder = 17
-      Text = '3'
-    end
-    object Label12: TLabel
-      Left = 22
-      Height = 18
-      Top = 616
-      Width = 121
-      Caption = 'Query Timeout (ms)'
-      ParentColor = False
-    end
-    object edtQueryTimeout: TEdit
       Left = 193
-      Height = 32
-      Top = 616
-      Width = 80
-      TabOrder = 18
-      Text = '0'
-    end
-    object Label13: TLabel
-      Left = 296
-      Height = 18
-      Top = 616
-      Width = 74
-      Caption = '(0 = no limit)'
-      Font.Style = [fsItalic]
-      ParentColor = False
-      ParentFont = False
+      Height = 21
+      Hint = 'Use the client library that is already registered instead of the path above.'
+      Top = 152
+      Width = 249
+      Caption = 'Load registered Firebird client library'
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 12
+      OnChange = cboxLoadRegisteredClientLibChange
     end
     object Label14: TLabel
-      Left = 20
-      Height = 18
-      Top = 669
-      Width = 86
+      Left = 472
+      Height = 19
+      Top = 272
+      Width = 87
       Caption = 'Version String'
       ParentColor = False
     end
-    object edtVersionString: TEdit
-      Left = 193
-      Height = 32
-      Top = 669
-      Width = 239
-      ReadOnly = True
-      TabOrder = 19
-    end
-    object Label15: TLabel
-      Left = 448
-      Height = 18
-      Top = 672
-      Width = 86
-      Caption = 'Version Major'
-      ParentColor = False
-      Visible = False
-    end
-    object edtVersionMajor: TEdit
-      Left = 552
-      Height = 32
-      Top = 672
-      Width = 45
-      TabOrder = 20
-      Visible = False
-    end
-    object Label16: TLabel
-      Left = 616
-      Height = 18
-      Top = 672
-      Width = 87
-      Caption = 'Version Minor'
-      ParentColor = False
-      Visible = False
-    end
-    object edtVersionMinor: TEdit
-      Left = 722
-      Height = 32
-      Top = 669
-      Width = 40
-      TabOrder = 21
-      Visible = False
-    end
-    object Label17: TLabel
+    object chkboxShowAdvancedOptions: TCheckBox
       Left = 20
-      Height = 18
-      Top = 464
-      Width = 60
-      Caption = 'Root Path'
-      ParentColor = False
+      Height = 21
+      Top = 304
+      Width = 174
+      Caption = 'Show Advanced Settings'
+      TabOrder = 13
+      OnChange = chkboxShowAdvancedOptionsChange
     end
-    object edtRootPath: TEdit
-      Left = 192
-      Height = 32
-      Top = 464
-      Width = 530
-      TabOrder = 22
-    end
-    object btnOpenRootPath: TButton
-      Left = 736
-      Height = 25
-      Top = 464
-      Width = 32
-      Caption = '...'
-      OnClick = btnOpenRootPathClick
-      TabOrder = 23
+    object lbVersionString: TLabel
+      Left = 592
+      Height = 19
+      Top = 272
+      Width = 21
+      Caption = '       '
     end
   end
   object Panel1: TPanel
     Left = 0
     Height = 49
-    Top = 737
-    Width = 815
+    Top = 339
+    Width = 906
     Align = alBottom
     ClientHeight = 49
-    ClientWidth = 815
+    ClientWidth = 906
     TabOrder = 1
     object bbTestConnection: TBitBtn
-      Left = 24
+      Left = 20
       Height = 30
       Top = 8
       Width = 162
       Caption = 'Test connection'
       Color = clForm
       Kind = bkAll
-      OnClick = bbTestConnectionClick
       TabOrder = 0
+      OnClick = bbTestConnectionClick
     end
     object bbCancel: TBitBtn
-      Left = 688
+      Left = 766
       Height = 30
       Top = 8
       Width = 115
@@ -70718,8 +70574,8 @@ object fmServerRegistry: TfmServerRegistry
       Color = clForm
       Kind = bkCancel
       ModalResult = 2
-      OnClick = bbCancelClick
       TabOrder = 1
+      OnClick = bbCancelClick
     end
     object bbReg: TBitBtn
       Left = 224
@@ -70806,21 +70662,175 @@ object fmServerRegistry: TfmServerRegistry
         FF00FFFFFF00A2AFA8279CA3A33C80808006FFFFFF00FFFFFF00FFFFFF00FFFF
         FF00FFFFFF00000000020000000400000002FFFFFF00FFFFFF00
       }
-      OnClick = bbRegClick
       TabOrder = 2
+      OnClick = bbRegClick
+    end
+  end
+  object grBoxAdvancedSettings: TGroupBox
+    Left = 0
+    Height = 1
+    Top = 344
+    Width = 906
+    Align = alClient
+    Caption = 'Advanced Settings'
+    ClientHeight = 1
+    ClientWidth = 904
+    TabOrder = 2
+    object edtRole: TEdit
+      Left = 193
+      Height = 31
+      Hint = 'Optional Firebird role for this connection. Leave empty for none.'
+      Top = 16
+      Width = 248
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 0
+      OnChange = edtRoleChange
+    end
+    object Label5: TLabel
+      Left = 16
+      Height = 19
+      Top = 24
+      Width = 27
+      Caption = 'Role'
+      ParentColor = False
+    end
+    object lbFBConfigFile: TLabel
+      Left = 16
+      Height = 19
+      Top = 120
+      Width = 64
+      Caption = 'Config File'
+      ParentColor = False
+    end
+    object edtConfigFilePath: TEdit
+      Left = 194
+      Height = 31
+      Hint = 'firebird.conf of this installation. Read-only, taken from the client library path.'
+      Top = 112
+      Width = 497
+      ParentFont = False
+      ParentShowHint = False
+      ReadOnly = True
+      ShowHint = True
+      TabOrder = 1
+      OnChange = edtConfigFilePathChange
+    end
+    object btnfirebirdconffile: TButton
+      Left = 704
+      Height = 25
+      Top = 112
+      Width = 32
+      Caption = '...'
+      TabOrder = 2
+      OnClick = btnfirebirdconffileClick
+    end
+    object Label10: TLabel
+      Left = 16
+      Height = 19
+      Top = 168
+      Width = 153
+      Caption = 'Connection Timeout (ms)'
+      ParentColor = False
+    end
+    object edtConnectionTimeout: TEdit
+      Left = 193
+      Height = 31
+      Hint = 'How long to wait for a connection, in milliseconds.'
+      Top = 168
+      Width = 80
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 3
+      Text = '2000'
+    end
+    object Label11: TLabel
+      Left = 302
+      Height = 19
+      Top = 168
+      Width = 74
+      Caption = 'Retry Count'
+      ParentColor = False
+    end
+    object edtRetryCount: TEdit
+      Left = 401
+      Height = 31
+      Hint = 'How many times a failed connection is retried.'
+      Top = 168
+      Width = 80
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 4
+      Text = '3'
+    end
+    object Label12: TLabel
+      Left = 16
+      Height = 19
+      Top = 216
+      Width = 122
+      Caption = 'Query Timeout (ms)'
+      ParentColor = False
+    end
+    object edtQueryTimeout: TEdit
+      Left = 194
+      Height = 31
+      Hint = 'Maximum time for a statement, in milliseconds. 0 means no limit.'
+      Top = 224
+      Width = 80
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 5
+      Text = '0'
+    end
+    object Label13: TLabel
+      Left = 297
+      Height = 19
+      Top = 224
+      Width = 74
+      Caption = '(0 = no limit)'
+      Font.Style = [fsItalic]
+      ParentColor = False
+      ParentFont = False
+    end
+    object Label17: TLabel
+      Left = 16
+      Height = 19
+      Top = 72
+      Width = 60
+      Caption = 'Root Path'
+      ParentColor = False
+    end
+    object edtRootPath: TEdit
+      Left = 194
+      Height = 31
+      Hint = 'Firebird installation directory. Filled in automatically when you pick the client library.'
+      Top = 64
+      Width = 503
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 6
+    end
+    object btnOpenRootPath: TButton
+      Left = 704
+      Height = 25
+      Top = 64
+      Width = 32
+      Caption = '...'
+      TabOrder = 7
+      OnClick = btnOpenRootPathClick
     end
   end
   object OpenDlgLoadClientLib: TOpenDialog
-    Left = 528
-    Top = 328
+    Left = 672
+    Top = 520
   end
   object SelectDirectoryDialog1: TSelectDirectoryDialog
-    Left = 528
-    Top = 200
+    Left = 536
+    Top = 536
   end
   object IBXServerProperties1: TIBXServerProperties
     TraceFlags = []
-    Left = 528
-    Top = 264
+    Left = 728
+    Top = 576
   end
 end

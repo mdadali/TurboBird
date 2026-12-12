@@ -89,7 +89,7 @@ object fmCreateUser: TfmCreateUser
     Height = 19
     Top = 8
     Width = 231
-    Caption = 'Requires FireBird version 2.5.0 or above'
+    Caption = 'Requires Firebird version 2.5.0 or above'
     Font.Color = clGray
     Font.Style = [fsItalic]
     ParentColor = False

@@ -27,7 +27,7 @@ inherited IBInsertSQLEditorForm: TIBInsertSQLEditorForm
       inherited Label2: TLabel
         Top = 304
         Width = 125
-        Caption = 'Updateable Columns'
+        Caption = 'Updatable Columns'
       end
       inherited Label4: TLabel
         Left = 7

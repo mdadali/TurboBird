@@ -1,5 +1,3 @@
-{ This is an automatically generated lazarus resource file }
-
 LazarusResources.Add('TfmQueryWindow','FORMDATA',[
   'TPF0'#14'TfmQueryWindow'#13'fmQueryWindow'#4'Left'#3#203#4#6'Height'#3#236#2
   +#3'Top'#3'-'#1#5'Width'#3#208#4#7'Caption'#6#13'fmQueryWindow'#12'ClientHeig'
@@ -96558,7 +96556,7 @@ LazarusResources.Add('TfmQueryWindow','FORMDATA',[
   +'aption'#6#10'Copy field'#7'Visible'#8#7'OnClick'#7#15'lmCopyCellClick'#0#0#9
   +'TMenuItem'#10'Separator2'#7'Caption'#6#1'-'#7'Visible'#8#0#0#9'TMenuItem'#15
   +'lmExportDataSet'#7'Caption'#6#12'Export to...'#0#9'TMenuItem'#18'lmStdExpor'
-  +'tFormats'#7'Caption'#6#26'Standart Export Formats...'#7'OnClick'#7#23'lmStd'
+  +'tFormats'#7'Caption'#6#26'Standard Export Formats...'#7'OnClick'#7#23'lmStd'
   +'ExportFormatsClick'#0#0#9'TMenuItem'#17'lmExportDataAsPDF'#7'Caption'#6#3'P'
   +'DF'#7'OnClick'#7#22'lmExportDataAsPDFClick'#0#0#9'TMenuItem'#25'lmExportDat'
   +'aAsSpreadSheet'#7'Caption'#6#11'Spreadsheet'#7'OnClick'#7#30'lmExportDataAs'
@@ -97612,11 +97610,11 @@ LazarusResources.Add('TfmQueryWindow','FORMDATA',[
   +'int grid'#13'ShowSetupForm'#9#7'Options'#11#13'rxpoShowTitle'#14'rxpoShowFo'
   +'oter'#17'rxpoShowGridColor'#19'rxpoShowFooterColor'#19'rxpoShowReportTitle'
   +#0#12'ShowProgress'#9#4'Left'#2'`'#3'Top'#3#152#1#0#0#26'TRxDBGridExportSpre'
-  +'adSheet'#26'RxDBGridExportSpreadSheet1'#7'Caption'#6#20'Export to speadshee'
-  +'t'#13'ShowSetupForm'#9#7'Options'#11#0#15'OpenAfterExport'#9#4'Left'#3#216#0
-  +#3'Top'#3#16#2#0#0#18'TRxDBGridExportPDF'#18'RxDBGridExportPDF1'#7'Caption'#6
-  +#18'Export to PDF file'#13'ShowSetupForm'#9#7'Options'#11#0#18'PdfOptions.Op'
-  +'tions'#11#0#9'AuthorPdf'#6#9'TurboBird'#4'Left'#2'c'#3'Top'#3#234#1#0#0#11
+  +'adSheet'#26'RxDBGridExportSpreadSheet1'#7'Caption'#6#21'Export to spreadshe'
+  +'et'#13'ShowSetupForm'#9#7'Options'#11#0#15'OpenAfterExport'#9#4'Left'#3#216
+  +#0#3'Top'#3#16#2#0#0#18'TRxDBGridExportPDF'#18'RxDBGridExportPDF1'#7'Caption'
+  +#6#18'Export to PDF file'#13'ShowSetupForm'#9#7'Options'#11#0#18'PdfOptions.'
+  +'Options'#11#0#9'AuthorPdf'#6#9'TurboBird'#4'Left'#2'c'#3'Top'#3#234#1#0#0#11
   +'TSaveDialog'#13'SaveDialogPDF'#4'Left'#3'X'#1#3'Top'#2'p'#0#0#11'TFontDialo'
   +'g'#16'FontDialogEditor'#11'MinFontSize'#2#0#11'MaxFontSize'#2#0#4'Left'#3'`'
   +#3#3'Top'#3#152#0#0#0#10'TIBXScript'#10'FIBXScript'#8'Database'#7#13'FIBConn'

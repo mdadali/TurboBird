@@ -26,7 +26,6 @@ type
     btnTest: TButton;
     btnSearch: TButton;
     edtClientLib: TEdit;
-    Image1: TImage;
     lblInfo: TLabel;
     lstSuggestions: TListBox;
     OpenDialog1: TOpenDialog;

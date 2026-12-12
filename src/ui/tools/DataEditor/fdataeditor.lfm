@@ -1024,7 +1024,7 @@ inherited frmDataEditor: TfrmDataEditor
           Height = 22
           Top = 296
           Width = 177
-          Caption = 'Ignore outer Whiteppace'
+          Caption = 'Ignore outer Whitespace'
           TabOrder = 0
         end
         object chkBoxFirstLineAsFieldName: TCheckBox
@@ -1135,7 +1135,7 @@ inherited frmDataEditor: TfrmDataEditor
           Height = 22
           Top = 60
           Width = 100
-          Caption = 'Auto Dedect'
+          Caption = 'Auto Detect'
           Checked = True
           State = cbChecked
           TabOrder = 7
@@ -1145,7 +1145,7 @@ inherited frmDataEditor: TfrmDataEditor
           Height = 22
           Top = 108
           Width = 100
-          Caption = 'Auto Dedect'
+          Caption = 'Auto Detect'
           Checked = True
           State = cbChecked
           TabOrder = 8
@@ -1155,7 +1155,7 @@ inherited frmDataEditor: TfrmDataEditor
           Height = 22
           Top = 152
           Width = 100
-          Caption = 'Auto Dedect'
+          Caption = 'Auto Detect'
           Checked = True
           State = cbChecked
           TabOrder = 9
@@ -1187,7 +1187,7 @@ inherited frmDataEditor: TfrmDataEditor
           Height = 22
           Top = 200
           Width = 100
-          Caption = 'Auto Dedect'
+          Caption = 'Auto Detect'
           Checked = True
           State = cbChecked
           TabOrder = 11
@@ -1228,7 +1228,7 @@ inherited frmDataEditor: TfrmDataEditor
     object lmExportDataSet: TMenuItem
       Caption = 'Export to...'
       object lmStdExportFormats: TMenuItem
-        Caption = 'Standart Export Formats...'
+        Caption = 'Standard Export Formats...'
         OnClick = lmStdExportFormatsClick
       end
       object lmExportDataAsPDF: TMenuItem
@@ -1272,7 +1272,7 @@ inherited frmDataEditor: TfrmDataEditor
   end
   object RxDBGridExportSpreadSheet1: TRxDBGridExportSpreadSheet[9]
     RxDBGrid = RxDBGrid1
-    Caption = 'Export to speadsheet'
+    Caption = 'Export to spreadsheet'
     ShowSetupForm = True
     Options = []
     DefaultExt = rdeNone

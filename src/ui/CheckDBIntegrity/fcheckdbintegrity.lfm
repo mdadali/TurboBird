@@ -154,7 +154,7 @@ object fmCheckDBIntegrity: TfmCheckDBIntegrity
       ImageIndex = 60
     end
     object tsIndicies: TTabSheet
-      Caption = 'Indicies'
+      Caption = 'Indices'
       ImageIndex = 62
     end
     object tsNotNull: TTabSheet
@@ -178,7 +178,7 @@ object fmCheckDBIntegrity: TfmCheckDBIntegrity
       ImageIndex = 10
     end
     object tsTrigers: TTabSheet
-      Caption = 'Trigers'
+      Caption = 'Triggers'
       ImageIndex = 7
     end
   end

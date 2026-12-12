@@ -5,7 +5,7 @@ object fmAbout: TfmAbout
   Width = 641
   BorderIcons = []
   BorderStyle = bsNone
-  Caption = 'About Turbobird'
+  Caption = 'About TurboBird'
   ClientHeight = 618
   ClientWidth = 641
   Color = clForm
@@ -122932,7 +122932,7 @@ object fmAbout: TfmAbout
         Width = 595
         Align = alTop
         BevelOuter = bvNone
-        Caption = 'TurboBird  XT - Firebird Admin Tool'
+        Caption = 'TurboBird - Firebird Admin Tool'
         Color = clSilver
         Font.Height = -17
         Font.Style = [fsBold]

@@ -8,7 +8,6 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls, Buttons, Dialogs, ComCtrls,
   Graphics, ExtCtrls,
 
-  uBaseForm,
   fServerSession,
   turbocommon,
   fbcommon,
@@ -32,35 +31,34 @@ type
 
   { TfmServerRegistry }
 
-  TfmServerRegistry = class(TfrmBaseForm)
+  TfmServerRegistry = class(TForm)
     bbCancel: TBitBtn;
     bbReg: TBitBtn;
     bbTestConnection: TBitBtn;
     btnfirebirdconffile: TButton;
+    btnOpenRootPath: TButton;
     btnRegisterServer: TButton;
     btnUnRegisterServer: TButton;
-    btnOpenRootPath: TButton;
     cbServerAlias: TComboBox;
     cboxLoadRegisteredClientLib: TCheckBox;
-    edtRootPath: TEdit;
-    edtVersionMinor: TEdit;
-    edtVersionMajor: TEdit;
-    edtVersionString: TEdit;
+    chkboxShowAdvancedOptions: TCheckBox;
+    edtConfigFilePath: TEdit;
+    edtConnectionTimeout: TEdit;
+    edtPort: TEdit;
     edtQueryTimeout: TEdit;
     edtRetryCount: TEdit;
-    edtConnectionTimeout: TEdit;
-    edtConfigFilePath: TEdit;
-    edtPort: TEdit;
+    edtRole: TEdit;
+    edtRootPath: TEdit;
     edtServerName: TEdit;
     edtUserName: TEdit;
-    edtRole: TEdit;
     cbProtocol: TComboBox;
     edtPassword: TEdit;
     cbCharset: TComboBox;
     edtClientLibraryPath: TEdit;
     btnClientLib: TButton;
     chkSavePassword: TCheckBox;
-    GroupBox1: TGroupBox;
+    geBoxMain: TGroupBox;
+    grBoxAdvancedSettings: TGroupBox;
     IBXServerProperties1: TIBXServerProperties;
     Label1: TLabel;
     Label10: TLabel;
@@ -68,16 +66,13 @@ type
     Label12: TLabel;
     Label13: TLabel;
     Label14: TLabel;
-    Label15: TLabel;
-    Label16: TLabel;
     Label17: TLabel;
+    Label5: TLabel;
     lbFBConfigFile: TLabel;
-    lbDescription: TLabel;
-    lbPortInfo: TLabel;
+    lbVersionString: TLabel;
     lbHost: TLabel;
     Label3: TLabel;
     lbPassword: TLabel;
-    Label5: TLabel;
     Label6: TLabel;
     Label7: TLabel;
     Label8: TLabel;
@@ -96,6 +91,7 @@ type
     procedure cbCharsetChange(Sender: TObject);
     procedure cboxLoadRegisteredClientLibChange(Sender: TObject);
     procedure cbProtocolChange(Sender: TObject);
+    procedure chkboxShowAdvancedOptionsChange(Sender: TObject);
     procedure edtClientLibraryPathChange(Sender: TObject);
     procedure edtConfigFilePathChange(Sender: TObject);
     procedure edtPasswordChange(Sender: TObject);
@@ -107,7 +103,7 @@ type
     procedure cbServerAliasChange(Sender: TObject);
     procedure btnClientLibClick(Sender: TObject);
     procedure FormShow(Sender: TObject);
-    procedure GroupBox1Click(Sender: TObject);
+    procedure geBoxMainClick(Sender: TObject);
     procedure lbPasswordClick(Sender: TObject);
   private
     FEventBackupList: array of TEventBackup;
@@ -118,6 +114,7 @@ type
     FNewServerNode: TTreeNode;
     procedure PopulateCharsets(AVersion: Word);
     procedure PopulateProtocols;
+    procedure ApplyAdvancedSettings(AVisible: Boolean);
 
     procedure UnregisterServer(const AAlias: string);
     procedure FillFormFromServerRecord(const Rec: TServerRecord);
@@ -164,10 +161,8 @@ begin
   edtRetryCount.Text := '3';
   edtQueryTimeout.Text := '0';
 
-  // Versionsfelder leeren
-  edtVersionMajor.Text := '0';
-  edtVersionMinor.Text := '0';
-  edtVersionString.Clear;
+  // Versionsanzeige leeren
+  lbVersionString.Caption := '';
 
   // Comboboxen auf Default setzen
   cbProtocol.ItemIndex := 0;  // TCP
@@ -223,18 +218,15 @@ begin
     begin
       edtPort.Text := PortNr;
       edtPort.Enabled := false;
-      lbPortInfo.Caption := '';
     end else
     begin
       result := false;
       edtPort.Enabled := true;
       edtPort.Text := '';
-      lbPortInfo.Caption := 'Invalid Portnumber!';
     end;
 
   end else
   begin
-    lbPortInfo.Caption := '';
     edtPort.Enabled := true;
   end;
 end;
@@ -242,18 +234,9 @@ end;
 { Form initialisieren: Serverliste + Charsets + Protocols }
 procedure TfmServerRegistry.FormCreate(Sender: TObject);
 begin
-  //DisableFormControlsAndEvents;
-
-  lbDescription.Caption :=
-    'A server must first be registered via the menu:' + sLineBreak +
-    'File → Server Registry.' + sLineBreak + sLineBreak +
-    'After that, databases can be registered/created under' + sLineBreak +
-    'Registered Servers.' + sLineBreak + sLineBreak +
-    'After registration, the dialog can be opened' + sLineBreak + 'from the menu' + sLineBreak +
-    'or by double-clicking a server node to edit the' + sLineBreak + ' settings.' + sLineBreak + sLineBreak +
-    'If "Save password" is checked, the dialog will not' + sLineBreak +
-    'appear automatically.' + sLineBreak +
-    'It can still be opened manually at any time.';
+  // Advanced-Box startet zugeklappt
+  chkboxShowAdvancedOptions.Checked := False;
+  ApplyAdvancedSettings(False);
 
   FIsNewServer := false;
   FillServerCombobox;
@@ -367,7 +350,7 @@ begin
   cbServerAliasChange(nil);
 end;
 
-procedure TfmServerRegistry.GroupBox1Click(Sender: TObject);
+procedure TfmServerRegistry.geBoxMainClick(Sender: TObject);
 begin
 
 end;
@@ -414,6 +397,19 @@ end;
 procedure TfmServerRegistry.cbProtocolChange(Sender: TObject);
 begin
   UpdateControlsForProtocol;
+end;
+
+procedure TfmServerRegistry.ApplyAdvancedSettings(AVisible: Boolean);
+begin
+  if AVisible then
+    self.Height := 700
+  else
+    self.Height := 390;
+end;
+
+procedure TfmServerRegistry.chkboxShowAdvancedOptionsChange(Sender: TObject);
+begin
+  ApplyAdvancedSettings(chkboxShowAdvancedOptions.Checked);
 end;
 
 procedure TfmServerRegistry.edtClientLibraryPathChange(Sender: TObject);
@@ -658,9 +654,7 @@ begin
 
   if FServerSession.Connected then
   begin
-    self.edtVersionMajor.Text := IntToStr(FServerSession.FBVersionMajor);
-    self.edtVersionMinor.Text := IntToStr(FServerSession.FBVersionMinor);
-    self.edtVersionString.Text := FServerSession.FBVersionString;
+    lbVersionString.Caption := FServerSession.FBVersionString;
 
     // Jetzt ist die Serverversion bekannt - Character-Set-Liste nachziehen
     PopulateCharsets(
@@ -815,9 +809,7 @@ begin
         Rec.VersionMinor  := FServerSession.FBVersionMinor;
         Rec.VersionString := FServerSession.FBVersionString;
 
-        edtVersionMajor.Text  := IntToStr(Rec.VersionMajor);
-        edtVersionMinor.Text  := IntToStr(Rec.VersionMinor);
-        edtVersionString.Text := Rec.VersionString;
+        lbVersionString.Caption := Rec.VersionString;
       end
       else
       begin
@@ -1134,12 +1126,13 @@ begin
   Rec.ServerAlias       := cbServerAlias.Text;
   Rec.ServerName        := edtServerName.Text;
 
-  // Version aus den Formular-Feldern übernehmen (Fix aus der
-  // letzten Runde: verhindert, dass ApplyServerRecordToSession
-  // eine per Test Connection ermittelte Version mit 0 überschreibt).
-  Rec.VersionString     := edtVersionString.Text;
-  Rec.VersionMajor      := StrToIntDef(edtVersionMajor.Text, 0);
-  Rec.VersionMinor      := StrToIntDef(edtVersionMinor.Text, 0);
+  // Version aus der Session übernehmen (Fix aus der letzten Runde:
+  // verhindert, dass ApplyServerRecordToSession eine per Test Connection
+  // ermittelte Version mit 0 überschreibt). Die Version wird nur noch
+  // angezeigt, nicht mehr im Formular bearbeitet.
+  Rec.VersionString     := FServerSession.FBVersionString;
+  Rec.VersionMajor      := FServerSession.FBVersionMajor;
+  Rec.VersionMinor      := FServerSession.FBVersionMinor;
 
   Rec.UserName          := edtUserName.Text;
   Rec.Role              := edtRole.Text;
@@ -1206,9 +1199,7 @@ begin
   cbServerAlias.Text   := DisplayAlias;
   edtServerName.Text  := Rec.ServerName;
 
-  edtVersionString.Text    := Rec.VersionString;
-  edtVersionMajor.Text     := IntToStr(Rec.VersionMajor);
-  edtVersionMinor.Text     := IntToStr(Rec.VersionMinor);
+  lbVersionString.Caption  := Rec.VersionString;
 
   edtUserName.Text         := Rec.UserName;
   edtRole.Text             := Rec.Role;

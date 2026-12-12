@@ -674,7 +674,7 @@ object frmDBReader: TfrmDBReader
           Height = 24
           Top = 72
           Width = 195
-          Caption = 'Ignore outer Whiteppace'
+          Caption = 'Ignore outer Whitespace'
           Checked = True
           State = cbChecked
           TabOrder = 0
