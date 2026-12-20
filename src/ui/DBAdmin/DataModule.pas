@@ -220,6 +220,8 @@ type
     procedure SetPageBuffers(AValue: integer);
     procedure SetSweepInterval(AValue: integer);
     procedure ReloadData(Data: PtrInt=0);
+    procedure EnsureServicesConnected;
+    procedure EnsureTransactionActive;
   protected
     FServiceUserName: string;
     function GetEmbeddedMode: boolean; virtual;
@@ -504,11 +506,32 @@ begin
   except on E: Exception do
     begin
       Application.ShowException(E);
-      IBDatabase1.Connected := false;
       FDBPassword := '';
       Exit;
     end;
   end;
+end;
+
+{ Ensures the services connection is up before any service (or service-backed
+  dataset such as LegacyUserList/InLimboList) is used. Prevents the
+  "object not initialized" error when the services connection was dropped or
+  never established. }
+procedure TDBDataModule.EnsureServicesConnected;
+begin
+  if not IBDatabase1.Connected then Exit;
+  if not IBXServicesConnection1.Connected then
+    ConnectServicesAPI;
+end;
+
+{ Ensures the default transaction is active before a TIBSQL is executed.
+  TIBSQL (unlike TIBQuery) has no AllowAutoActivateTransaction, so a
+  committed/rolled-back transaction would otherwise raise
+  "transaction is not active". }
+procedure TDBDataModule.EnsureTransactionActive;
+begin
+  if not IBDatabase1.Connected then Exit;
+  if not CurrentTransaction.Active then
+    CurrentTransaction.Active := true;
 end;
 
 function TDBDataModule.CallLoginDlg(var aDatabaseName, aUserName,
@@ -523,6 +546,7 @@ var Lines: TStringList;
     line: string;
 begin
   if FDBHeaderScanned or not DatabaseQuery.Active or not AttmtQuery.Active then Exit;
+  if not IBXServicesConnection1.Connected then Exit;
   FIsShadowDatabase := false;
 
   try
@@ -673,11 +697,13 @@ end;
 
 procedure TDBDataModule.SetNoReserve(AValue: boolean);
 begin
+  EnsureServicesConnected;
   IBConfigService1.SetReserveSpace(AValue);
 end;
 
 procedure TDBDataModule.SetPageBuffers(AValue: integer);
 begin
+  EnsureServicesConnected;
   IBDatabase1.Connected := false;
   try
     IBConfigService1.SetPageBuffers(AValue);
@@ -688,6 +714,7 @@ end;
 
 procedure TDBDataModule.SetSweepInterval(AValue: integer);
 begin
+  EnsureServicesConnected;
   IBDatabase1.Connected := false;
   try
     IBConfigService1.SetSweepInterval(AValue);
@@ -699,6 +726,7 @@ end;
 procedure TDBDataModule.ReloadData(Data: PtrInt);
 begin
   if csDestroying in ComponentState then Exit;
+  if not IBDatabase1.Connected then Exit;
   CurrentTransaction.Active := true;
   DataBaseQuery.Active := true;
   AttmtQuery.Active := true;
@@ -820,6 +848,7 @@ end;
 
 procedure TDBDataModule.BringDatabaseOnline;
 begin
+  EnsureServicesConnected;
   if IsDatabaseOnline then
     MessageDlg('Database is already online!',mtInformation,[mbOK],0)
   else
@@ -866,6 +895,7 @@ procedure TDBDataModule.DatabaseRepair(Options: TValidateOptions; ReportLines: T
   end;
 
 begin
+  EnsureServicesConnected;
   ReportLines.Add(Format('Validation of %s started',[IBValidationService1.DatabaseName]));
   ReportOptions;
   if IBDatabase1.Connected then
@@ -892,6 +922,7 @@ procedure TDBDataModule.OnlineValidation(ReportLines: TStrings;
 var TableNames: string;
     Separator: string;
 begin
+  EnsureServicesConnected;
   if IBDatabaseInfo.ODSMajorVersion < 12 then
     raise Exception.Create('Online Validation is not supported');
   with IBOnlineValidationService1 do
@@ -933,6 +964,7 @@ end;
 procedure TDBDataModule.LimboResolution(ActionID: TTransactionGlobalAction;
   Report: TStrings);
 begin
+  EnsureServicesConnected;
   if not InLimboList.Active then
     raise Exception.Create('Limbo Transactions List not available');
 
@@ -1007,6 +1039,7 @@ begin
   if IBDatabase1.Connected and (IBDatabaseInfo.ODSMajorVersion >= 12) then
   with AdminUserQuery do
   begin
+    EnsureTransactionActive;
     ExecQuery;
     try
       Result := not EOF and FieldByName('SEC$ADMIN').AsBoolean;
@@ -1017,6 +1050,11 @@ begin
   {if need to know for ODS 11.2 then will have to use Service API}
   else
   begin
+    if not IBXServicesConnection1.Connected then
+    begin
+      Result := false;
+      Exit;
+    end;
     with IBSecurityService1 do
     begin
       DisplayUser(ServiceUserName);
@@ -1027,12 +1065,14 @@ end;
 
 procedure TDBDataModule.SetAutoAdmin(AValue: boolean);
 begin
+  EnsureServicesConnected;
   IBSecurityService1.SetAutoAdmin(AValue);
   CurrentTransaction.Commit;
 end;
 
 procedure TDBDataModule.SetDBReadOnly(AValue: boolean);
 begin
+  EnsureServicesConnected;
   IBDatabase1.Connected := false;
   try
     IBConfigService1.SetReadOnly(AValue);
@@ -1043,6 +1083,7 @@ end;
 
 procedure TDBDataModule.SetDBSQLDialect(AValue: integer);
 begin
+  EnsureServicesConnected;
   IBDatabase1.Connected := false;
   try
     IBConfigService1.SetDBSqlDialect(AValue);
@@ -1066,6 +1107,7 @@ end;
 
 procedure TDBDataModule.SetForcedWrites(AValue: boolean);
 begin
+  EnsureServicesConnected;
   IBConfigService1.SetAsyncMode(not AValue);
 end;
 
@@ -1083,6 +1125,7 @@ end;
 procedure TDBDataModule.ActivateShadow;
 var DBConnected: boolean;
 begin
+  EnsureServicesConnected;
   DBConnected := IBDatabase1.Connected;
   IBDatabase1.Connected := false;
   try
@@ -1103,6 +1146,7 @@ begin
   else
     SQLText := Format(sAddSecondarySQL,[aFileName,StartAt]);
   ExecDDL.SQL.Text := SQLText;
+  EnsureTransactionActive;
   ExecDDL.ExecQuery;
   CurrentTransaction.Commit;
 end;
@@ -1146,6 +1190,7 @@ begin
     mrCancel:
       Exit;
     end;
+  EnsureTransactionActive;
   ExecDDL.ExecQuery;
   CurrentTransaction.Commit;
 end;
@@ -1194,15 +1239,18 @@ begin
   if OptionID = 1 then
     LoadPerformanceStatistics(Lines)
   else
-  with IBStatisticalService1 do
   begin
-    case OptionID of
-    0: Options := [HeaderPages];
-    2: options := [DataPages];
-    3: Options := [IndexPages];
-    4: Options := [SystemRelations]
+    EnsureServicesConnected;
+    with IBStatisticalService1 do
+    begin
+      case OptionID of
+      0: Options := [HeaderPages];
+      2: options := [DataPages];
+      3: Options := [IndexPages];
+      4: Options := [SystemRelations]
+      end;
+      Execute(Lines);
     end;
-    Execute(Lines);
   end;
 end;
 
@@ -1263,6 +1311,7 @@ end;
 procedure TDBDataModule.LoadServerProperties(Lines: TStrings);
 var i: integer;
 begin
+  EnsureServicesConnected;
   Lines.Clear;
   with IBServerProperties1 do
   begin
@@ -1287,6 +1336,7 @@ end;
 
 procedure TDBDataModule.LoadServerLog(Lines: TStrings);
 begin
+  EnsureServicesConnected;
   Lines.Clear;
   if IBLogService1.ServicesConnection.ServiceIntf.getProtocol = Local then
     Lines.Add('Server Log not available with embedded server')
@@ -1318,6 +1368,7 @@ begin
                     Trim(FieldByName('OBJECT_TYPE_NAME').AsString),
                     Trim(FieldByName('OBJECT_NAME').AsString),
                     Trim(FieldByName('SUBJECT_NAME').AsString)]);
+        EnsureTransactionActive;
         ExecDDL.ExecQuery;
         Next;
       end;
@@ -1518,6 +1569,14 @@ begin
 
   FLocalConnect := FProtocol = Local;
   ConnectServicesAPI;
+  if not IBXServicesConnection1.Connected then
+  begin
+    { Services API not available - the admin functions (backup, restore,
+      users, statistics, ...) cannot work. Keep the database connected but
+      do not proceed with service-dependent initialisation, otherwise the
+      service-backed datasets/queries below raise "object not initialized". }
+    Exit;
+  end;
   CurrentTransaction.Active := true;
   FHasUserAdminPrivilege := GetUserAdminPrivilege;
   ReloadData;

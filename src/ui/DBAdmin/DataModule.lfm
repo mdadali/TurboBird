@@ -53,7 +53,7 @@ object DBDataModule: TDBDataModule
     Top = 208
   end
   object DatabaseQuery: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     AfterOpen = DatabaseQueryAfterOpen
@@ -78,7 +78,7 @@ object DBDataModule: TDBDataModule
     Top = 24
   end
   object DBCharSet: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     AfterClose = DBCharSetAfterClose
@@ -106,7 +106,7 @@ object DBDataModule: TDBDataModule
     Top = 32
   end
   object ShadowFiles: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     OnCalcFields = ShadowFilesCalcFields
@@ -200,7 +200,7 @@ object DBDataModule: TDBDataModule
     end
   end
   object SecGlobalAuth: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     BufferChunks = 1000
@@ -225,7 +225,7 @@ object DBDataModule: TDBDataModule
     Top = 112
   end
   object CharSetLookup: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     BufferChunks = 1000
@@ -251,7 +251,7 @@ object DBDataModule: TDBDataModule
     Top = 104
   end
   object DBSecFiles: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     BufferChunks = 1000
@@ -289,7 +289,7 @@ object DBDataModule: TDBDataModule
     Top = 200
   end
   object AttmtQuery: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     BufferChunks = 1000
@@ -313,7 +313,7 @@ object DBDataModule: TDBDataModule
     Top = 112
   end
   object TableNameLookup: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     BufferChunks = 1000
@@ -338,7 +338,7 @@ object DBDataModule: TDBDataModule
     Top = 283
   end
   object UserList: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     AfterInsert = UserListAfterInsert
@@ -524,7 +524,7 @@ object DBDataModule: TDBDataModule
     Top = 360
   end
   object RoleNameList: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     AutoCommit = acCommitRetaining
@@ -590,7 +590,7 @@ object DBDataModule: TDBDataModule
     Top = 24
   end
   object UserTags: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     AfterInsert = UserTagsAfterInsert
@@ -646,7 +646,7 @@ object DBDataModule: TDBDataModule
     Top = 360
   end
   object Attachments: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     AfterDelete = AttachmentsAfterDelete
@@ -996,7 +996,7 @@ object DBDataModule: TDBDataModule
     Top = 496
   end
   object DBTables: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     BufferChunks = 1000
@@ -1031,7 +1031,7 @@ object DBDataModule: TDBDataModule
     Top = 480
   end
   object AuthMappings: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     BufferChunks = 1000
@@ -1091,7 +1091,7 @@ object DBDataModule: TDBDataModule
     Top = 118
   end
   object AccessRights: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     OnCalcFields = AccessRightsCalcFields
@@ -1229,7 +1229,7 @@ object DBDataModule: TDBDataModule
     end
   end
   object SubjectAccessRights: TIBQuery
-    AllowAutoActivateTransaction = False
+    AllowAutoActivateTransaction = True
     Database = IBDatabase1
     Transaction = CurrentTransaction
     BeforeOpen = SubjectAccessRightsBeforeOpen
