@@ -48,6 +48,7 @@ type
     FSettings: TAiSettings;
     FUpdatingSettings: Boolean;
     procedure LoadOllamaModels(const AURL: string);
+    procedure LoadOpenRouterModels(const AURL: string);
     procedure LoadSettingsIntoUI;
     procedure SaveUIToCurrentSettings;
     procedure CloseClick(Sender: TObject);
@@ -286,6 +287,77 @@ begin
   end;
 end;
 
+{ Laedt die vollstaendige Modell-Liste von OpenRouter ueber /v1/models.
+  Die API liefert ~479 Modelle (davon ~14 mit ':free'). Wir sortieren die
+  freien Modelle nach oben, danach alphabetisch. Bei Fehler bleibt die
+  Combo leer und der Aufrufer faellt auf die statische Liste zurueck. }
+procedure TfmAIPromptForm.LoadOpenRouterModels(const AURL: string);
+var
+  Client: TFPHTTPClient;
+  Resp: TStringStream;
+  Data: TJSONData;
+  Arr: TJSONArray;
+  i: Integer;
+  URL, ModelID: string;
+  FreeModels, PaidModels: TStringList;
+begin
+  URL := AURL;
+  while (URL <> '') and (URL[Length(URL)] = '/') do
+    Delete(URL, Length(URL), 1);
+  { BaseURL ist z.B. https://openrouter.ai/api -> /v1/models anhaengen }
+  URL := URL + '/v1/models';
+
+  FModelCombo.Items.Clear;
+  FreeModels := TStringList.Create;
+  PaidModels := TStringList.Create;
+  Client := TFPHTTPClient.Create(nil);
+  Resp := TStringStream.Create('');
+  try
+    Client.ConnectTimeout := 3000;
+    Client.IOTimeout := 10000;
+    try
+      Client.Get(URL, Resp);
+      if Client.ResponseStatusCode = 200 then
+      begin
+        Data := GetJSON(Resp.DataString);
+        try
+          if Data is TJSONObject then
+          begin
+            Arr := TJSONObject(Data).Arrays['data'];
+            if Assigned(Arr) then
+              for i := 0 to Arr.Count - 1 do
+              begin
+                ModelID := Arr.Objects[i].Strings['id'];
+                if ModelID = '' then Continue;
+                if Pos(':free', ModelID) > 0 then
+                  FreeModels.Add(ModelID)
+                else
+                  PaidModels.Add(ModelID);
+              end;
+          end;
+        finally
+          Data.Free;
+        end;
+      end
+      else
+        FStatusBar.SimpleText := 'OpenRouter-Modelle: HTTP ' +
+          IntToStr(Client.ResponseStatusCode);
+    except
+      on E: Exception do
+        FStatusBar.SimpleText := 'OpenRouter-Modell-Liste fehlgeschlagen: ' + E.Message;
+    end;
+  finally
+    FreeModels.Sort;
+    PaidModels.Sort;
+    FModelCombo.Items.AddStrings(FreeModels);
+    FModelCombo.Items.AddStrings(PaidModels);
+    PaidModels.Free;
+    FreeModels.Free;
+    Resp.Free;
+    Client.Free;
+  end;
+end;
+
 procedure TfmAIPromptForm.LoadSettingsIntoUI;
 var
   Info: TProviderInfo;
@@ -342,12 +414,18 @@ begin
           end
           else if LowerCase(Info.Name) = 'openrouter' then
           begin
-            { Stand 2026-11 — bei Aenderungen /v1/models abfragen }
-            FModelCombo.Items.Add('nvidia/nemotron-3-ultra-550b-a55b:free');    { getestet }
-            FModelCombo.Items.Add('google/gemma-4-31b-it:free');                { manchmal 429 }
-            FModelCombo.Items.Add('cohere/north-mini-code:free');               { Code-Modell }
-            FModelCombo.Items.Add('nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free');
-            FModelCombo.Items.Add('google/gemma-4-26b-a4b-it:free');
+            { Dynamisch von der OpenRouter-API laden (alle Modelle).
+              Fallback auf die statische Liste, falls die API nicht erreichbar ist. }
+            LoadOpenRouterModels(FSettings.BaseURL);
+            if FModelCombo.Items.Count = 0 then
+            begin
+              { Fallback: statische Liste (Stand 2026-11) }
+              FModelCombo.Items.Add('nvidia/nemotron-3-ultra-550b-a55b:free');
+              FModelCombo.Items.Add('google/gemma-4-31b-it:free');
+              FModelCombo.Items.Add('cohere/north-mini-code:free');
+              FModelCombo.Items.Add('nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free');
+              FModelCombo.Items.Add('google/gemma-4-26b-a4b-it:free');
+            end;
           end
           else
             { OpenAI, DeepSeek, Mistral, ... }
