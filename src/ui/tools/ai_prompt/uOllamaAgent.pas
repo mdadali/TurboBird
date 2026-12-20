@@ -2,7 +2,7 @@ unit uOllamaAgent;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, fphttpclient, fpjson, jsonparser,
+  Classes, SysUtils, syncobjs, fphttpclient, fpjson, jsonparser,
   opensslsockets,
   uAiSettings,
   uSystemTools,
@@ -18,7 +18,14 @@ type
     FResultText: string;
     FErrorMsg: string;
     FToolCallCount: Integer;
+    FStreamText: string;              { live angesammelter Antworttext (fuer die GUI) }
+    FIterContent: string;             { Inhalt der aktuellen Runde }
+    FIterToolCalls: TJSONArray;       { Tool-Calls der aktuellen Runde }
+    FStreamLock: TCriticalSection;    { schuetzt FStreamText (Thread <-> GUI) }
     function GetToolCallCount: Integer;
+    function GetStreamText: string;
+    procedure AppendStreamText(const S: string);
+    procedure HandleStreamLine(const Line: string);
     procedure SendOllama(AClient: TFPHTTPClient);
     procedure SendOpenAI(AClient: TFPHTTPClient);
     procedure SendGemini(AClient: TFPHTTPClient);
@@ -26,24 +33,202 @@ type
     procedure Execute; override;
   public
     constructor Create(CreateSuspended: Boolean; ASettings: TAiSettings);
+    destructor Destroy; override;
     property Settings: TAiSettings read FSettings;
     property Prompt: string read FPrompt write FPrompt;
     property ResultText: string read FResultText;
     property ErrorMsg: string read FErrorMsg;
     property ToolCallCount: Integer read GetToolCallCount;
+    property StreamText: string read GetStreamText;
   end;
 implementation
+
+type
+  TStreamLineEvent = procedure(const Line: string) of object;
+
+  { Empfaengt die HTTP-Antwort als Strom. TFPHTTPClient.ReadResponse schreibt
+    jeden Socket-Brocken sofort in den Ziel-Stream, daher zerlegt dieser Sink
+    die Antwort live in Zeilen und ruft FOnLine je vollstaendiger Zeile auf.
+    So werden SSE-/NDJSON-Streaming-Antworten sofort sichtbar. }
+  TSSESinkStream = class(TStream)
+  private
+    FBuffer: AnsiString;
+    FRaw: AnsiString;
+    FOnLine: TStreamLineEvent;
+    procedure EmitLines;
+  public
+    constructor Create(AOnLine: TStreamLineEvent);
+    function Read(var Buffer; Count: Longint): Longint; override;
+    function Write(const Buffer; Count: Longint): Longint; override;
+    function Seek(const Offset: Int64; Origin: TSeekOrigin): Int64; override;
+    procedure Flush;
+    property Raw: AnsiString read FRaw;
+  end;
+
+constructor TSSESinkStream.Create(AOnLine: TStreamLineEvent);
+begin
+  inherited Create;
+  FOnLine := AOnLine;
+  FBuffer := '';
+  FRaw := '';
+end;
+
+procedure TSSESinkStream.EmitLines;
+var
+  P: Integer;
+  Line: string;
+begin
+  while True do
+  begin
+    P := Pos(#10, FBuffer);
+    if P = 0 then Break;
+    Line := Copy(FBuffer, 1, P - 1);
+    System.Delete(FBuffer, 1, P);
+    if (Line <> '') and (Line[Length(Line)] = #13) then
+      Delete(Line, Length(Line), 1);
+    if (Trim(Line) <> '') and Assigned(FOnLine) then
+      FOnLine(Line);
+  end;
+end;
+
+function TSSESinkStream.Write(const Buffer; Count: Longint): Longint;
+begin
+  Result := Count;
+  if Count <= 0 then Exit;
+  SetLength(FRaw, Length(FRaw) + Count);
+  Move(Buffer, FRaw[Length(FRaw) - Count + 1], Count);
+  SetLength(FBuffer, Length(FBuffer) + Count);
+  Move(Buffer, FBuffer[Length(FBuffer) - Count + 1], Count);
+  EmitLines;
+end;
+
+function TSSESinkStream.Read(var Buffer; Count: Longint): Longint;
+begin
+  Result := 0;
+end;
+
+function TSSESinkStream.Seek(const Offset: Int64; Origin: TSeekOrigin): Int64;
+begin
+  Result := 0;
+end;
+
+procedure TSSESinkStream.Flush;
+var
+  Line: string;
+begin
+  Line := FBuffer;
+  FBuffer := '';
+  if (Line <> '') and (Line[Length(Line)] = #13) then
+    Delete(Line, Length(Line), 1);
+  if (Trim(Line) <> '') and Assigned(FOnLine) then
+    FOnLine(Line);
+end;
+
 constructor TOllamaAgentThread.Create(CreateSuspended: Boolean;
   ASettings: TAiSettings);
 begin
   inherited Create(CreateSuspended);
   FSettings := ASettings;
   FToolCallCount := 0;
+  FStreamText := '';
+  FIterContent := '';
+  FIterToolCalls := nil;
+  FStreamLock := TCriticalSection.Create;
 end;
+
+destructor TOllamaAgentThread.Destroy;
+begin
+  FreeAndNil(FIterToolCalls);
+  FreeAndNil(FStreamLock);
+  inherited Destroy;
+end;
+
 function TOllamaAgentThread.GetToolCallCount: Integer;
 begin
   Result := FToolCallCount;
 end;
+
+function TOllamaAgentThread.GetStreamText: string;
+begin
+  FStreamLock.Enter;
+  try
+    Result := FStreamText;
+  finally
+    FStreamLock.Leave;
+  end;
+end;
+
+procedure TOllamaAgentThread.AppendStreamText(const S: string);
+begin
+  if S = '' then Exit;
+  FStreamLock.Enter;
+  try
+    FStreamText := FStreamText + S;
+  finally
+    FStreamLock.Leave;
+  end;
+end;
+
+procedure TOllamaAgentThread.HandleStreamLine(const Line: string);
+var
+  L: string;
+  Data, Node, MsgNode: TJSONData;
+begin
+  L := Trim(Line);
+  if L = '' then Exit;
+  { OpenAI-kompatibles SSE: "data: {...}" / "data: [DONE]" }
+  if Copy(L, 1, 5) = 'data:' then
+  begin
+    L := Trim(Copy(L, 6, MaxInt));
+    if (L = '') or (L = '[DONE]') then Exit;
+  end;
+  Data := nil;
+  try
+    try
+      Data := GetJSON(L);
+    except
+      Exit;
+    end;
+    if not (Data is TJSONObject) then Exit;
+
+    Node := TJSONObject(Data).Find('error');
+    if Assigned(Node) then
+    begin
+      FErrorMsg := 'API-Fehler: ' + Node.AsString;
+      Exit;
+    end;
+
+    { natives Ollama-Format: {"message":{...}} }
+    MsgNode := TJSONObject(Data).Find('message');
+
+    { OpenAI-kompatibles Format: {"choices":[{"delta":{...}}]} }
+    if not Assigned(MsgNode) then
+    begin
+      Node := TJSONObject(Data).Find('choices');
+      if Assigned(Node) and (Node is TJSONArray) and
+         (TJSONArray(Node).Count > 0) and (TJSONArray(Node).Items[0] is TJSONObject) then
+        MsgNode := TJSONObject(TJSONArray(Node).Items[0]).Find('delta');
+    end;
+    if not Assigned(MsgNode) or not (MsgNode is TJSONObject) then Exit;
+
+    Node := TJSONObject(MsgNode).Find('content');
+    if Assigned(Node) and (Node is TJSONString) then
+    begin
+      FIterContent := FIterContent + Node.AsString;
+      AppendStreamText(Node.AsString);
+    end;
+
+    Node := TJSONObject(MsgNode).Find('tool_calls');
+    if Assigned(Node) and (Node is TJSONArray) and (TJSONArray(Node).Count > 0) then
+    begin
+      FreeAndNil(FIterToolCalls);
+      FIterToolCalls := TJSONArray(Node.Clone);
+    end;
+  finally
+    Data.Free;
+  end;
+end;
+
 function StripTrailingSlash(const S: string): string;
 begin
   Result := S;
@@ -932,8 +1117,9 @@ procedure TOllamaAgentThread.SendOllama(AClient: TFPHTTPClient);
 var
   Req, Msg, Opts: TJSONObject;
   Msgs: TJSONArray;
-  ReqStream, RespStream: TStringStream;
-  RespJSON, Node: TJSONData;
+  ReqStream: TStringStream;
+  Sink: TSSESinkStream;
+  Node: TJSONData;
   AssistantMsg: TJSONObject;
   URL: string;
   ToolCalls: TJSONArray;
@@ -960,122 +1146,109 @@ begin
   while Iter < FSettings.MaxIterations do
   begin
     Inc(Iter);
+    FIterContent := '';
+    FreeAndNil(FIterToolCalls);
     ReqStream := TStringStream.Create('');
-    RespStream := TStringStream.Create('');
-    RespJSON := nil;
+    Sink := TSSESinkStream.Create(@HandleStreamLine);
+    AssistantMsg := nil;
     try
-      Req := TJSONObject.Create;
-      Req.Add('model', FSettings.Model);
-      { re-add current messages }
-      Req.Add('messages', Msgs.Clone as TJSONArray);
-      Req.Add('stream', False);
-      Opts := TJSONObject.Create;
-      Opts.Add('temperature', FSettings.Temperature);
-      Req.Add('options', Opts);
-      { tools }
-      Req.Add('tools', GetJSON(ToolDefinitionsJSON));
-      ReqStream.WriteString(Req.AsJSON);
-      ReqStream.Position := 0;
-      Req.Free;
-      AClient.RequestBody := ReqStream;
       try
-        AClient.Post(URL, RespStream);
-      except
-        on E: Exception do
+        Req := TJSONObject.Create;
+        Req.Add('model', FSettings.Model);
+        { re-add current messages }
+        Req.Add('messages', Msgs.Clone as TJSONArray);
+        Req.Add('stream', True);
+        { Lokale Modelle: im RAM halten -> kein Neuladen pro Anfrage (nutzt Ollama-Prefix-Cache) }
+        Req.Add('keep_alive', '30m');
+        Opts := TJSONObject.Create;
+        Opts.Add('temperature', FSettings.Temperature);
+        { Expliziter Kontext: verhindert stilles Abschneiden der 24 Tool-Schemas + injizierten Kontext }
+        Opts.Add('num_ctx', 8192);
+        Req.Add('options', Opts);
+        { tools }
+        Req.Add('tools', GetJSON(ToolDefinitionsJSON));
+        ReqStream.WriteString(Req.AsJSON);
+        ReqStream.Position := 0;
+        Req.Free;
+        AClient.RequestBody := ReqStream;
+        try
+          AClient.Post(URL, Sink);
+        except
+          on E: Exception do
+          begin
+            FErrorMsg := 'Verbindungsfehler: ' + E.Message;
+            Exit;
+          end;
+        end;
+        Sink.Flush;
+        if AClient.ResponseStatusCode <> 200 then
         begin
-          FErrorMsg := 'Verbindungsfehler: ' + E.Message;
+          FErrorMsg := Format('HTTP %d: %s',
+            [AClient.ResponseStatusCode, Copy(string(Sink.Raw), 1, 500)]);
           Exit;
         end;
-      end;
-      if AClient.ResponseStatusCode <> 200 then
-      begin
-        FErrorMsg := Format('HTTP %d: %s', [AClient.ResponseStatusCode, Copy(RespStream.DataString, 1, 500)]);
-        Exit;
-      end;
-      try
-        RespJSON := GetJSON(RespStream.DataString);
-      except
-        on E: Exception do
-        begin
-          FErrorMsg := 'JSON-Parse-Fehler: ' + E.Message;
-          Exit;
-        end;
-      end;
-      if not (RespJSON is TJSONObject) then
-      begin
-        FErrorMsg := 'Antwort ist kein JSON-Objekt';
-        Exit;
-      end;
-      Node := TJSONObject(RespJSON).Find('error');
-      if Assigned(Node) then
-      begin
-        FErrorMsg := 'API-Fehler: ' + Node.AsString;
-        Exit;
-      end;
-      AssistantMsg := nil;
-      Node := TJSONObject(RespJSON).Find('message');
-      if Assigned(Node) and (Node is TJSONObject) then
-        AssistantMsg := TJSONObject(Node);
-      if not Assigned(AssistantMsg) then
-      begin
-        FErrorMsg := 'Keine message in Antwort';
-        Exit;
-      end;
-      { append assistant message to history }
-      Msg := TJSONObject(AssistantMsg.Clone);
-      Msgs.Add(Msg);
-      { check tool_calls }
-      ToolCalls := nil;
-      Node := AssistantMsg.Find('tool_calls');
-      if Assigned(Node) and (Node is TJSONArray) then ToolCalls := TJSONArray(Node);
-      HasToolCalls := Assigned(ToolCalls) and (ToolCalls.Count > 0);
-      if not HasToolCalls then
-      begin
-        Node := AssistantMsg.Find('content');
-        if Assigned(Node) then FResultText := Node.AsString;
-        if Trim(FResultText) = '' then FResultText := '(leere Antwort vom Modell)';
-        RespJSON.Free;
-        ReqStream.Free;
-        RespStream.Free;
-        Exit;
-      end;
-      { execute tools }
-      for i := 0 to ToolCalls.Count - 1 do
-      begin
-        TC := TJSONObject(ToolCalls.Items[i]);
-        Func := nil;
-        Node := TC.Find('function');
-        if Assigned(Node) and (Node is TJSONObject) then Func := TJSONObject(Node);
-        ToolName := '';
-        ToolArgs := '{}';
-        if Assigned(Func) then
-        begin
-          if Func.Find('name') <> nil then ToolName := Func.Strings['name'];
-          if Func.Find('arguments') <> nil then
-            if Func.Find('arguments') is TJSONObject then
-              ToolArgs := Func.Find('arguments').AsJSON
-            else
-              ToolArgs := Func.Find('arguments').AsString;
-        end;
-        ToolId := '';
-        if TC.Find('id') <> nil then ToolId := TC.Strings['id'];
-        Inc(FToolCallCount);
-        ToolResult := ExecuteTool(ToolName, ToolArgs);
-        Msg := TJSONObject.Create;
-        Msg.Add('role', 'tool');
-        if ToolId <> '' then Msg.Add('tool_call_id', ToolId);
-        Msg.Add('content', ToolResult);
+        if FErrorMsg <> '' then Exit;
+
+        { Assistenten-Nachricht aus dem live empfangenen Strom rekonstruieren }
+        AssistantMsg := TJSONObject.Create;
+        AssistantMsg.Add('role', 'assistant');
+        AssistantMsg.Add('content', FIterContent);
+        if Assigned(FIterToolCalls) then
+          AssistantMsg.Add('tool_calls', FIterToolCalls.Clone);
+
+        { append assistant message to history }
+        Msg := TJSONObject(AssistantMsg.Clone);
         Msgs.Add(Msg);
+        { check tool_calls }
+        ToolCalls := nil;
+        Node := AssistantMsg.Find('tool_calls');
+        if Assigned(Node) and (Node is TJSONArray) then ToolCalls := TJSONArray(Node);
+        HasToolCalls := Assigned(ToolCalls) and (ToolCalls.Count > 0);
+        if not HasToolCalls then
+        begin
+          FResultText := FIterContent;
+          if Trim(FResultText) = '' then FResultText := '(leere Antwort vom Modell)';
+          Exit;
+        end;
+        { execute tools }
+        for i := 0 to ToolCalls.Count - 1 do
+        begin
+          TC := TJSONObject(ToolCalls.Items[i]);
+          Func := nil;
+          Node := TC.Find('function');
+          if Assigned(Node) and (Node is TJSONObject) then Func := TJSONObject(Node);
+          ToolName := '';
+          ToolArgs := '{}';
+          if Assigned(Func) then
+          begin
+            if Func.Find('name') <> nil then ToolName := Func.Strings['name'];
+            if Func.Find('arguments') <> nil then
+              if Func.Find('arguments') is TJSONObject then
+                ToolArgs := Func.Find('arguments').AsJSON
+              else
+                ToolArgs := Func.Find('arguments').AsString;
+          end;
+          ToolId := '';
+          if TC.Find('id') <> nil then ToolId := TC.Strings['id'];
+          Inc(FToolCallCount);
+          ToolResult := ExecuteTool(ToolName, ToolArgs);
+          Msg := TJSONObject.Create;
+          Msg.Add('role', 'tool');
+          if ToolId <> '' then Msg.Add('tool_call_id', ToolId);
+          Msg.Add('content', ToolResult);
+          Msgs.Add(Msg);
+        end;
+      except
+        on E: Exception do
+        begin
+          FErrorMsg := 'Fehler: ' + E.Message;
+          Exit;
+        end;
       end;
-      RespJSON.Free;
+    finally
+      FreeAndNil(AssistantMsg);
+      Sink.Free;
       ReqStream.Free;
-      RespStream.Free;
-    except
-      on E: Exception do
-      begin
-        FErrorMsg := 'Fehler: ' + E.Message;
-        Exit;
-      end;
     end;
   end;
   if Trim(FResultText) = '' then FResultText := '(max iterations reached - task may be incomplete)';

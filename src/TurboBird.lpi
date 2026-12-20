@@ -23,7 +23,7 @@
       <MajorVersionNr Value="1"/>
       <MinorVersionNr Value="2"/>
       <RevisionNr Value="1"/>
-      <BuildNr Value="1776"/>
+      <BuildNr Value="1786"/>
       <StringTable ProductName="Turbobird" ProductVersion="1.2.1.1289"/>
     </VersionInfo>
     <MacroValues Count="1">
@@ -1737,7 +1737,7 @@
         <UnitName Value="uCrossRDBMSReport"/>
       </Unit131>
       <Unit132>
-        <Filename Value="ui/tools/CrossRDBMSTransfer/OI_Connector/ucrossrdbmsconnection.pas"/>
+        <Filename Value="common/ucrossrdbmsconnection.pas"/>
         <IsPartOfProject Value="True"/>
         <ComponentName Value="frmCrossRDBMSConnection"/>
         <HasResources Value="True"/>
@@ -1823,7 +1823,6 @@
       <CustomOptions Value="-O2
 -dDEBUG
 -dUseCThreads
--dWITH_GTK2_IM
 -dSCRIPTER_EMBEDDED
 -dPS_USESSUPPORT
 -dFB40"/>

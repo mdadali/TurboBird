@@ -1,0 +1,527 @@
+///////////////////Bugs////////////////////////////////////////////////////////////////////////////////
+--Connectionstring ist unter windows fehlerhaft
+  Nur embedded connection möglich
+
+///////////////////Features////////////////////////////////////////////////////////////////////////////
+
+--Serrvers und dbs auf Memtables umstellen.
+
+
+--CloneTable:
+  --problemfelder createn aber nicht kopieren (optional checkbox in dialog: create problemfields on target)
+  --Ziel-Tabelle existiert bereits: fragen: recreate oder einfach vorhandene tabelle nutzen.
+  --Sollte Execute Block immer aktiv sein?
+
+
+
+--DataEditor:
+  --CreateTableFromDataset: --Execute Bloc implementieren
+  --unterschiedliche formate in eine sitzung testen
+  --CSVReader optimieren:
+      Wenn du mehr willst, wäre der nächste große Hebel:
+      RestoreRecord mit direktem Schreibzugriff in den TBufDataset-Record-Buffer.
+      Das umgeht SetData komplett – braucht aber protected-Zugriff auf TBufDataset,
+      den man per Friend-Class-Trick oder Patch bekommt. Riskant und wartungsintensiv.
+
+
+
+--CloneTable FBIntf CopyMethode, generiert beim ziel anstelle domains die source datentypen--korrugieren
+  Siehe DeepSeek Session: TurboBird Sanierung
+
+
+--Alle Querys in Extractor auf ANSI-SQL und Pascal Agregation umstellen.
+
+
+--Für TableManage edit arrayfields maske also eine EditArrayFieldType Editor erstellen.
+
+
+--Universal-Exporter mit PascalScript
+
+--SystemInfo für Reports verbessern.
+
+
+--Case-Sensitivity? funktioniert überall?
+
+
+
+--DECIMAL/NUMERIC? von Gerd
+
+
+
+External-Table-Trick für den DataEditor (falls du irgendwann willst)
+
+
+
+
+
+
+═══════════════════════════════════════════════════════════════════
+  TURBOBIRD — PASCALSCRIPT EXPORTER (UNIVERSAL EXPORTER)
+  Vision & Implementierungsplan für nächste Session
+═══════════════════════════════════════════════════════════════════
+
+═══════════════════════════════════════════════════════════════════
+  KERNPRINZIP
+═══════════════════════════════════════════════════════════════════
+
+SQL WIRD IMMER MIT PASCALSCRIPT GENERIERT.
+
+Das gilt für BEIDE Modi:
+  - SQL Generator      (Transformation serverseitig)
+  - Row Transformer    (Transformation clientseitig)
+
+Der Unterschied zwischen den Modi liegt NUR darin, WO die
+Transformation stattfindet — nicht darin, WIE die SQL entsteht.
+
+Ablauf IMMER:
+  1. User schreibt PascalScript
+  2. Script generiert SQL-String
+  3. SQL wird an den Server geschickt
+  4. Ergebnis wird verarbeitet
+  5. Bei Row Transformer: Script läuft zusätzlich pro Zeile
+
+
+═══════════════════════════════════════════════════════════════════
+  DIE ZWEI MODI
+═══════════════════════════════════════════════════════════════════
+
+───────────────────────────────────────────────────────────────────
+  MODUS 1: SQL GENERATOR  (schnell, serverseitig)
+───────────────────────────────────────────────────────────────────
+
+Ablauf:
+  Script läuft EINMAL → generiert SQL
+                          ↓
+  Server führt SQL aus (240k+ rows/sec)
+                          ↓
+  Ergebnis wird in Datei geschrieben
+                          ↓
+  Fertig
+
+Beispiel-Script:
+  function GenerateSQL: string;
+  var
+    i: Integer;
+    Line: string;
+  begin
+    Line := '';
+    for i := 0 to Fields.Count - 1 do
+    begin
+      if i > 0 then Line := Line + ' || ' + QuotedStr(',') + ' || ';
+      Line := Line + '(' + Fields[i].Name + ')';
+    end;
+    Result := 'SELECT ' + Line + ' FROM ' + TableName;
+  end;
+
+Vorteile:
+  + Maximale Speed (Server macht alles)
+  + Skaliert bis Milliarden Zeilen
+  + Kein Client-seitiger Overhead
+
+Nachteile:
+  - Nur SQL-Ausdrücke möglich
+  - Keine Pascal-Logik pro Zeile
+
+───────────────────────────────────────────────────────────────────
+  MODUS 2: ROW TRANSFORMER  (mächtig, clientseitig)
+───────────────────────────────────────────────────────────────────
+
+Ablauf:
+  Script generiert Basis-SQL (SELECT *)
+                          ↓
+  Server liefert Zeile für Zeile
+                          ↓
+  Script läuft PRO ZEILE
+                          ↓
+  Transformiert die Zeile
+                          ↓
+  Schreibt in Datei
+
+Beispiel-Script:
+  function TransformRow: string;
+  begin
+    // Wird pro Zeile aufgerufen
+    // Werte über Helper-Funktionen verfügbar
+    Result := GetString('ID') + '|' +
+              UpperCase(GetString('NAME')) + '|' +
+              FormatDateTime('yyyy-mm-dd', GetDate('CREATED_AT'));
+  end;
+
+Vorteile:
+  + Beliebig komplexe Transformationen
+  + Pascal-Logik pro Zeile möglich
+  + Berechnungen, Bedingungen, externe Aufrufe
+
+Nachteile:
+  - Langsamer (~20k rows/sec statt 240k)
+  - Client-seitige Arbeit
+  - Nicht für Milliarden Zeilen geeignet
+
+
+═══════════════════════════════════════════════════════════════════
+  DER SCRIPT-KONTEXT (was das Script bekommt)
+═══════════════════════════════════════════════════════════════════
+
+Read-only Kontext (von TurboBird geliefert):
+
+  TableName: string;              // 'TYPE_TEST'
+  Fields: TStringList;            // Liste der Felder
+
+  Jeder Eintrag in Fields hat:
+    Fields[i].Name      → 'ID'              (Feldname)
+    Fields[i].Type      → 'INTEGER'          (Firebird-Typ)
+    Fields[i].Size      → 4                  (Länge/Precision)
+    Fields[i].Scale     → 0                  (Dezimalstellen)
+
+Ausgabe:
+  Result: string;                 // Die fertige SQL bzw. Zeile
+
+WICHTIG — KEIN Datenbank-Zugriff im Script!
+
+  Das Script:
+    + Baut SQL-Strings
+    + Transformiert Text
+    + Nutzt Bedingungen/Schleifen
+    + Verarbeitet Feldnamen und -typen
+
+  Das Script kann NICHT:
+    - DB-Verbindung öffnen
+    - Tabellen löschen
+    - Dateien schreiben
+    - Netzwerk-Zugriffe machen
+
+  Grund:
+    + Sicherheit (kein Risiko von Datenverlust)
+    + Einfachheit (keine DB-Handles im Script)
+    + Testbar (Script kann offline getestet werden)
+    + Sandbox (nur Text-Verarbeitung)
+
+
+═══════════════════════════════════════════════════════════════════
+  HELPER-FUNKTIONEN (für Row Transformer)
+═══════════════════════════════════════════════════════════════════
+
+Für den Row-Transformer-Modus:
+
+  function GetString(Name: string): string;
+  function GetInt(Name: string): Integer;
+  function GetFloat(Name: string): Double;
+  function GetDate(Name: string): TDateTime;
+  function IsNull(Name: string): Boolean;
+
+  function Quote(S: string): string;         // SQL-Quote
+  function EscapeJSON(S: string): string;
+  function EscapeXML(S: string): string;
+  function EscapeHTML(S: string): string;
+
+
+═══════════════════════════════════════════════════════════════════
+  UI-DESIGN
+═══════════════════════════════════════════════════════════════════
+
+┌─────────────────────────────────────────────────────────────────┐
+│  Universal Exporter                                              │
+├─────────────────────────────────────────────────────────────────┤
+│  ┌─ Source ──────────────┐  ┌─ Generated Query ─────────────┐ │
+│  │ Server: [FB60Local ▼] │  │ SELECT ...                     │ │
+│  │ DB:     [employee  ▼] │  │   || ',' || ...                │ │
+│  │ Table:  [TYPE_TEST ▼] │  │   AS csv_line                  │ │
+│  └───────────────────────┘  │ FROM "TYPE_TEST"               │ │
+│                              └────────────────────────────────┘ │
+│                                                                  │
+│  ┌─ Export Mode ──────────────────────────────────────────┐    │
+│  │  ● SQL Generator (fast, server-side)                    │    │
+│  │  ○ Row Transformer (flexible, client-side)              │    │
+│  └─────────────────────────────────────────────────────────┘    │
+│                                                                  │
+│  ┌─ Script ────────────────────────────────────────────────┐    │
+│  │ function GenerateSQL: string;                            │    │
+│  │ var                                                      │    │
+│  │   i: Integer;                                            │    │
+│  │ begin                                                    │    │
+│  │   Result := 'SELECT ';                                   │    │
+│  │   for i := 0 to Fields.Count - 1 do                     │    │
+│  │   begin                                                  │    │
+│  │     if i > 0 then Result := Result + ' || '','' || ';   │    │
+│  │     Result := Result + '(' + Fields[i].Name + ')';      │    │
+│  │   end;                                                   │    │
+│  │   Result := Result + ' FROM ' + TableName;              │    │
+│  │ end;                                                     │    │
+│  └──────────────────────────────────────────────────────────┘    │
+│                                                                  │
+│  ┌─ Export Options ────────────────────────────────────────┐    │
+│  │ File:  [___________] [Browse]                           │    │
+│  │ Batch: [500000]   Buffer: [70000000]                    │    │
+│  │ ○ All Rows   ● Range: [1] .. [1000]                     │    │
+│  └──────────────────────────────────────────────────────────┘    │
+│                                                                  │
+│      [Preview SQL] [Execute] [Cancel] [Add to Queue]            │
+└─────────────────────────────────────────────────────────────────┘
+
+Ablauf:
+  1. User wählt Tabelle (Server/DB/Table vorbelegt)
+  2. User wählt Export-Mode (SQL Generator / Row Transformer)
+  3. User schreibt oder wählt Script
+  4. User klickt "Preview SQL"
+       → Script wird ausgeführt
+       → SQL wird im "Generated Query" angezeigt
+  5. User klickt "Execute"
+       → SQL wird an Server geschickt
+       → Bei Row Transformer: Script läuft pro Zeile
+
+
+═══════════════════════════════════════════════════════════════════
+  SCRIPT-STORAGE
+═══════════════════════════════════════════════════════════════════
+
+Struktur:
+  data/
+  ├── formula_presets/     ← bestehende INI-Presets (bleiben)
+  └── export_scripts/      ← NEU: PascalScript-Dateien
+      ├── csv_quoted.pas
+      ├── csv_unquoted.pas
+      ├── csv_german.pas
+      ├── json_lines.pas
+      ├── html_table.pas
+      ├── markdown_table.pas
+      ├── sql_insert.pas
+      ├── xml_flat.pas
+      ├── yaml.pas
+      └── row_upper.pas
+
+
+═══════════════════════════════════════════════════════════════════
+  TECHNISCHE INTEGRATION
+═══════════════════════════════════════════════════════════════════
+
+PascalScript-Engine:
+  + TPSScript (schon in TurboBird für PascalScript Studio)
+  + Registrierte Variablen:
+      Script.AddRegisteredVariable('TableName', 'string');
+      Script.AddRegisteredVariable('Fields', 'TStringList');
+      Script.AddRegisteredVariable('Result', 'string');
+
+Script-Ausführung:
+  function TfrmUniversalExporter.ExecuteScript: string;
+  var
+    Script: TPSScript;
+    Context: TExportContext;
+  begin
+    Script := TPSScript.Create(nil);
+    try
+      Context := TExportContext.Create;
+      Context.TableName := comboxSourceTables.Text;
+      Context.LoadFields(FDB, comboxSourceTables.Text);
+
+      Script.Script.Text := memoScript.Text;
+      Script.AddRegisteredVariable('TableName', 'string');
+      Script.AddRegisteredVariable('Fields', 'TStringList');
+      Script.AddRegisteredVariable('Result', 'string');
+
+      if not Script.Compile then
+      begin
+        ShowMessage('Script error: ' + Script.CompilerErrorToStr(0));
+        Exit('');
+      end;
+
+      if not Script.Execute then
+      begin
+        ShowMessage('Runtime error');
+        Exit('');
+      end;
+
+      Result := Script.GetVariable('Result');
+    finally
+      Script.Free;
+      Context.Free;
+    end;
+  end;
+
+Kontext-Klasse:
+  type
+    TExportField = class
+    public
+      Name: string;
+      Type_: string;
+      Size: Integer;
+      Scale: Integer;
+    end;
+
+  type
+    TExportContext = class
+    public
+      TableName: string;
+      Fields: TStringList;    // Liste von TExportField
+      procedure LoadFields(DB: TIBDatabase; const ATableName: string);
+    end;
+
+
+═══════════════════════════════════════════════════════════════════
+  STANDARD-SCRIPTS (Vorlagen, die wir mitliefern)
+═══════════════════════════════════════════════════════════════════
+
+  Script                | Was es macht                  | Modus
+  ----------------------|-------------------------------|----------------
+  csv_quoted.pas        | Standard CSV mit Quotes       | SQL Generator
+  csv_unquoted.pas      | CSV ohne Quotes               | SQL Generator
+  csv_german.pas        | Semikolon + Komma             | SQL Generator
+  json_lines.pas        | JSON Lines Format             | SQL Generator
+  html_table.pas        | HTML-Tabelle                  | SQL Generator
+  markdown_table.pas    | Markdown-Tabelle              | SQL Generator
+  sql_insert.pas        | SQL INSERT Statements         | SQL Generator
+  xml_flat.pas          | XML (flache Struktur)         | SQL Generator
+  yaml.pas              | YAML                          | SQL Generator
+  row_upper.pas         | Zeilen-Transformation (UPPER) | Row Transformer
+
+Beispiel json_lines.pas:
+  // JSON Lines Format: Ein JSON-Objekt pro Zeile
+  // Output: {"id":1,"name":"Alice","amount":100.50}
+
+  function GenerateSQL: string;
+  var
+    i: Integer;
+    Line: string;
+  begin
+    Line := QuotedStr('{');
+    for i := 0 to Fields.Count - 1 do
+    begin
+      if i > 0 then Line := Line + ' || ' + QuotedStr(',');
+      Line := Line + QuotedStr('"') +
+              ' || ' + QuotedStr(Fields[i].Name) +
+              ' || ' + QuotedStr('":"') +
+              ' || ' + Fields[i].Name +
+              ' || ' + QuotedStr('"');
+    end;
+    Line := Line + ' || ' + QuotedStr('}');
+    Result := 'SELECT ' + Line + ' AS csv_line FROM ' + TableName;
+  end;
+
+
+═══════════════════════════════════════════════════════════════════
+  DER KILLER-ASPEKT
+═══════════════════════════════════════════════════════════════════
+
+Der User wird vom Consumer zum Creator.
+
+Beispiele für Custom-Scripts:
+  + DATEV-Export (deutsches Buchhaltungsformat)
+  + SAP-Format (spezifisches CSV)
+  + Steuerberater-Format (festes Schema)
+  + Behörden-XML (mit Schema)
+  + Spezielle Filter (WHERE STATUS = 'open')
+  + Eigene Berechnungen (PRICE * 1.1)
+  + Kryptographische Hashes (nur Row Transformer)
+
+Alles ohne TurboBird-Neukompilierung.
+
+Kein Deployment, kein Plugin, kein Build-Prozess.
+Einfach ein neues Script — fertig.
+
+
+═══════════════════════════════════════════════════════════════════
+  INTEGRATION MIT PASCALSCRIPT STUDIO (PSS)
+═══════════════════════════════════════════════════════════════════
+
+Der TurboBird-User kann:
+  1. Form mit UI bauen (Drag & Drop im PSS)
+  2. Script schreiben (mit Debugger, Breakpoints, Watches)
+  3. Speichern als Form
+  4. Per Doppelklick ausführen
+
+Das Script nutzt unseren Exporter als Service:
+  procedure btnExportClick(Sender: TObject);
+  var
+    SQL: string;
+  begin
+    SQL := GenerateExportSQL(...);
+    ExecuteBulkExport(SQL, edtOutput.Text);
+  end;
+
+Die Form wird zur App — z.B. "Export 3 Tables" mit
+Checkbox-Liste:
+  - Tabelle 1  [ ]
+  - Tabelle 2  [X]
+  - Tabelle 3  [X]
+  - [Export] Button
+
+
+═══════════════════════════════════════════════════════════════════
+  IMPLEMENTIERUNGS-REIHENFOLGE (nächste Session)
+═══════════════════════════════════════════════════════════════════
+
+PHASE 1: Kern (2-4 Stunden)
+  1. Neue Unit u_export_context.pas (TExportContext + TExportField)
+  2. Neue Unit u_universal_exporter.pas (PascalScript-Integration)
+  3. PascalScript-Engine initialisieren (TPSScript)
+  4. UI-Umbau: Script-SynEdit statt Grid
+  5. Preview SQL: führt Script aus, zeigt Ergebnis
+  6. Execute: nutzt generierte SQL
+
+PHASE 2: Standard-Scripts (1-2 Stunden)
+  1. csv_quoted.pas
+  2. csv_unquoted.pas
+  3. csv_german.pas
+  4. json_lines.pas
+  5. html_table.pas
+  6. sql_insert.pas
+
+PHASE 3: Row Transformer (2-3 Stunden)
+  1. Row-Transformer-Modus in Engine
+  2. Per-Zeile Script-Ausführung
+  3. Helper-Funktionen (GetString, GetInt, GetDate, IsNull)
+  4. Ein Beispiel-Script (row_upper.pas)
+
+PHASE 4: Integration mit PSS (später)
+  1. Script-Editor im PSS
+  2. Export-Scripts als eigene Kategorie
+  3. Doppelklick-Ausführung aus Tree
+
+
+═══════════════════════════════════════════════════════════════════
+  WICHTIGE PUNKTE FÜR DIE NÄCHSTE SESSION
+═══════════════════════════════════════════════════════════════════
+
+1. SQL WIRD IMMER MIT PASCALSCRIPT GENERIERT
+   Egal welcher Modus — das Script baut die SQL.
+
+2. ZWEI MODI SAUBER TRENNEN
+   - SQL Generator  (default, schnell)
+   - Row Transformer (optional, mächtig)
+
+3. SICHERHEIT
+   - Kein DB-Zugriff im Script (Sandbox)
+   - Script kann nur Text verarbeiten
+   - Fehler werden abgefangen
+
+4. PERFORMANCE
+   - SQL Generator:   240k+ rows/sec (wie CSV Bulk Exporter)
+   - Row Transformer: ~20k rows/sec (client-seitige Arbeit)
+
+5. DER CSV BULK EXPORTER BLEIBT
+   - Bleibt als eigenes Tool — schnell und sicher
+   - Der Universal Exporter ist die Ergänzung
+   - Zwei Tools, zwei Zwecke
+
+6. DER USER ENTSCHEIDET
+   - CSV Bulk Exporter: Standard, schnell, sicher
+   - PascalScript Exporter: Flexibel, mächtig, für Sonderfälle
+
+
+═══════════════════════════════════════════════════════════════════
+  ZUSAMMENFASSUNG IN EINEM SATZ
+═══════════════════════════════════════════════════════════════════
+
+Der PascalScript Exporter ist ein universeller, script-basierter
+Export-Engine, bei dem der User selbst die SQL-Generierung
+programmiert — ohne TurboBird zu kompilieren.
+
+Die SQL wird IMMER mit PascalScript generiert.
+Der Unterschied zwischen SQL Generator und Row Transformer
+liegt nur darin, WO die Transformation stattfindet:
+  - serverseitig (schnell, SQL-Ausdrücke)
+  - clientseitig (mächtig, Pascal-Logik pro Zeile)
+
+
+═══════════════════════════════════════════════════════════════════
+  ENDE DER VISION
+═══════════════════════════════════════════════════════════════════

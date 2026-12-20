@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>TurboBird - Start</title>
+<title>TurboBird - Home</title>
 <style type="text/css">
 body        { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 13px; color: #333; background: #FAFAFA; margin: 0; padding: 0; }
 a           { color: #0277BD; text-decoration: none; }
@@ -101,200 +101,221 @@ a:hover     { text-decoration: underline; }
 <div class="content">
 
 <div class="intro">
-  <div class="intro-title">Willkommen bei TurboBird</div>
+  <div class="intro-title">Welcome to TurboBird</div>
   <div class="intro-text">
-    TurboBird ist ein Verwaltungswerkzeug f&uuml;r Firebird-Datenbanken.
-    Beim ersten Start ist der Baum links noch leer &mdash; das ist normal.
-    TurboBird kann erst mit Datenbanken arbeiten, wenn zwei Dinge
-    registriert sind. Die Reihenfolge ist wichtig:
+    TurboBird is an administration tool for Firebird databases.
+    On first start, the tree on the left is empty &mdash; this is normal.
+    TurboBird can only work with databases once two things are registered.
+    The order matters:
   </div>
   <table class="workflow"><tr>
     <td class="wf-step" style="width: 30%;"><div class="wf-num">1</div>
-      <div class="wf-label">Server registrieren</div><div class="wf-desc">Wo l&auml;uft Firebird?</div></td>
+      <div class="wf-label">Register a server</div><div class="wf-desc">Where is Firebird running?</div></td>
     <td class="wf-arrow">&rarr;</td>
     <td class="wf-step" style="width: 30%;"><div class="wf-num">2</div>
-      <div class="wf-label">Datenbank anlegen</div><div class="wf-desc">Neu, bestehend oder Backup</div></td>
+      <div class="wf-label">Add a database</div><div class="wf-desc">New, existing, or backup</div></td>
     <td class="wf-arrow">&rarr;</td>
     <td class="wf-step" style="width: 30%;"><div class="wf-num">3</div>
-      <div class="wf-label">Loslegen</div><div class="wf-desc">Alle Werkzeuge verf&uuml;gbar</div></td>
+      <div class="wf-label">Get to work</div><div class="wf-desc">All tools available</div></td>
   </tr></table>
   <div class="intro-note">
-    <b>Erster Start?</b> Der Baum links ist leer &mdash; beginnen Sie mit
-    <a href="tb://registerserver">Server registrieren</a>. Erst wenn ein Server
-    eingetragen ist, k&ouml;nnen Sie unter diesem Server eine Datenbank anlegen
-    oder eine bestehende registrieren.
+    <b>First start?</b> The tree on the left is empty &mdash; begin with
+    <a href="tb://registerserver">Register Server</a>. Only after a server has
+    been added can you create a new database on that server or register an
+    existing one.
   </div>
 </div>
 
-<!-- Schritt 1: Server -->
+<!-- Video Tutorials -->
 <div class="section">
-  <div class="section-title"><span class="step-num">1</span>Server registrieren</div>
+  <div class="section-title">Video Tutorials</div>
   <div class="section-body">
     <div class="hint">
-      Ein <b>Server</b> ist die Firebird-Instanz &mdash; lokal oder entfernt.
-      Ohne mindestens einen registrierten Server k&ouml;nnen keine Datenbanken
-      verwaltet werden.
+      Narrated in English &mdash; the interface is English as well.
+      <b>The links open YouTube in your default browser.</b>
+    </div>
+    <table class="cards"><tr>
+      <td><a href="https://www.youtube.com/watch?v=ZI1e17sH7G0"><div class="card card-featured"><div class="badge badge-alt">STR</div>
+        <div class="title">First Steps<span class="tag-rec">Start here</span></div>
+        <div class="desc">Client library, register a server and a DB &middot; 2:41</div></div></a></td>
+      <td><a href="https://www.youtube.com/watch?v=jNWFhKJfZ_Q"><div class="card"><div class="badge">TOUR</div>
+        <div class="title">Feature Tour</div>
+        <div class="desc">All screens, every section &middot; 9:27</div></div></a></td>
+      <td><a href="https://www.youtube.com/watch?v=RJeuG92rx5k"><div class="card"><div class="badge badge-gray">CSV</div>
+        <div class="title">Data Editor</div>
+        <div class="desc">Load, edit, export CSV &middot; create a table</div></div></a></td>
+    </tr></table>
+  </div>
+</div>
+
+<!-- Step 1: Server -->
+<div class="section">
+  <div class="section-title"><span class="step-num">1</span>Register a server</div>
+  <div class="section-body">
+    <div class="hint">
+      A <b>server</b> is the Firebird instance &mdash; either local or remote.
+      Without at least one registered server, no database can be managed.
     </div>
     <table class="cards"><tr>
       <td><a href="tb://registerserver"><div class="card"><div class="badge">SRV</div>
-        <div class="title">Server registrieren</div>
-        <div class="desc">Neuen Server hinzuf&uuml;gen oder bearbeiten</div></div></a></td>
+        <div class="title">Register Server</div>
+        <div class="desc">Add a new server or edit an existing one</div></div></a></td>
       <td><a href="tb://setfbclient"><div class="card"><div class="badge badge-gray">LIB</div>
-        <div class="title">FB-Client w&auml;hlen</div>
-        <div class="desc">Client-Bibliothek wechseln</div></div></a></td>
+        <div class="title">Select FB Client</div>
+        <div class="desc">Change the client library</div></div></a></td>
     </tr></table>
   </div>
 </div>
 
-<!-- Schritt 2: DB -->
+<!-- Step 2: Database -->
 <div class="section">
-  <div class="section-title"><span class="step-num">2</span>Datenbank erstellen, registrieren oder wiederherstellen</div>
+  <div class="section-title"><span class="step-num">2</span>Create, register, or restore a database</div>
   <div class="section-body">
     <div class="hint">
-      Eine <b>Datenbank</b> ist eine <tt>.fdb</tt>-Datei auf einem Server.
-      <b>Voraussetzung:</b> ein registrierter Server.
+      A <b>database</b> is a <tt>.fdb</tt> file on a server.
+      <b>Requirement:</b> a registered server.
     </div>
     <table class="cards"><tr>
       <td><a href="tb://createdb"><div class="card"><div class="badge">NEW</div>
-        <div class="title">Datenbank erstellen</div>
-        <div class="desc">Neue leere Firebird-Datenbank</div></div></a></td>
+        <div class="title">Create Database</div>
+        <div class="desc">Create a new empty Firebird database</div></div></a></td>
       <td><a href="tb://registerdb"><div class="card"><div class="badge">REG</div>
-        <div class="title">Datenbank registrieren</div>
-        <div class="desc">Bestehende <tt>.fdb</tt>-Datei einbinden</div></div></a></td>
+        <div class="title">Register Database</div>
+        <div class="desc">Bind an existing <tt>.fdb</tt> file</div></div></a></td>
       <td><a href="tb://restore"><div class="card"><div class="badge">RST</div>
-        <div class="title">Datenbank wiederherstellen</div>
-        <div class="desc">Aus <tt>.fbk</tt>-Backup zur&uuml;ckspielen</div></div></a></td>
+        <div class="title">Restore Database</div>
+        <div class="desc">Restore from a <tt>.fbk</tt> backup</div></div></a></td>
       <td><a href="tb://backup"><div class="card"><div class="badge">BAK</div>
-        <div class="title">Datenbank sichern</div>
-        <div class="desc">Backup-Datei erzeugen (DB markieren)</div></div></a></td>
+        <div class="title">Backup Database</div>
+        <div class="desc">Create a backup file (select DB)</div></div></a></td>
     </tr></table>
   </div>
 </div>
 
-<!-- Schritt 3: Daten -->
+<!-- Step 3: Working with data -->
 <div class="section">
-  <div class="section-title"><span class="step-num">3</span>Mit Daten arbeiten</div>
+  <div class="section-title"><span class="step-num">3</span>Working with data</div>
   <div class="section-body">
     <div class="hint">
-      <b>Doppelklick</b> auf ein Objekt &ouml;ffnet es direkt,
-      <b>Rechtsklick</b> zeigt das Kontextmen&uuml;.
+      <b>Double-click</b> an object to open it directly,
+      <b>right-click</b> to show the context menu.
     </div>
-    <div class="subsection"><div class="subsection-title">Daten-Werkzeuge</div>
+    <div class="subsection"><div class="subsection-title">Data tools</div>
     <table class="cards"><tr>
       <td><a href="tb://dataeditor"><div class="card"><div class="badge">EDT</div>
-        <div class="title">Daten-Editor</div>
-        <div class="desc">Tabellen und CSV bearbeiten</div></div></a></td>
+        <div class="title">Data Editor</div>
+        <div class="desc">View and edit tables and CSV files</div></div></a></td>
       <td><a href="tb://dbreader"><div class="card"><div class="badge">RDR</div>
         <div class="title">DBReader</div>
-        <div class="desc">Datenrettung aus defekten DBs</div></div></a></td>
+        <div class="desc">Data recovery from damaged DBs</div></div></a></td>
       <td><a href="tb://bulkclone"><div class="card"><div class="badge">CLN</div>
-        <div class="title">Tabelle klonen</div>
-        <div class="desc">Tabellen kopieren (Tabelle markieren)</div></div></a></td>
+        <div class="title">Clone Table</div>
+        <div class="desc">Copy tables (select a table)</div></div></a></td>
       <td><a href="tb://scriptengine"><div class="card"><div class="badge">SCR</div>
-        <div class="title">Script-Engine</div>
-        <div class="desc">SQL-Skripte (DB markieren)</div></div></a></td>
+        <div class="title">Script Engine</div>
+        <div class="desc">Run SQL scripts (select a DB)</div></div></a></td>
     </tr>
     <tr>
       <td><a href="tb://scriptdb"><div class="card"><div class="badge">DDL</div>
-        <div class="title">Datenbank skripten</div>
-        <div class="desc">Vollst&auml;ndiges DDL (DB markieren)</div></div></a></td>
+        <div class="title">Script Database</div>
+        <div class="desc">Full DDL script (select a DB)</div></div></a></td>
       <td><a href="tb://tablemanage"><div class="card"><div class="badge">TBL</div>
-        <div class="title">Tabellen-Manager</div>
-        <div class="desc">Felder, Indizes, Constraints (Tabelle markieren)</div></div></a></td>
+        <div class="title">Table Manager</div>
+        <div class="desc">Fields, indexes, constraints (select a table)</div></div></a></td>
       <td><a href="tb://csvbulkexport"><div class="card"><div class="badge">CSV</div>
         <div class="title">CSV Bulk Export</div>
-        <div class="desc">CSV Fast Export (Tabelle markieren)</div></div></a></td>
+        <div class="desc">CSV Fast Export (select a table)</div></div></a></td>
     </tr></table>
     </div>
     <div class="subsection"><div class="subsection-title">Studio</div>
     <table class="cards"><tr>
       <td><a href="tb://passtudio"><div class="card"><div class="badge">PS</div>
-        <div class="title">PascalScript-Studio</div>
-        <div class="desc">Formulare zur Laufzeit</div></div></a></td>
+        <div class="title">PascalScript Studio</div>
+        <div class="desc">Design forms at runtime</div></div></a></td>
       <td><a href="tb://newform"><div class="card"><div class="badge">FRM</div>
-        <div class="title">Neues Formular</div>
-        <div class="desc">Neue <tt>.cfrm</tt>-Datei (DB markieren)</div></div></a></td>
+        <div class="title">New Form</div>
+        <div class="desc">Create a new <tt>.cfrm</tt> file (select a DB)</div></div></a></td>
     </tr></table>
     </div>
   </div>
 </div>
 
-<!-- Diagnose & Monitoring -->
+<!-- Diagnostics & Monitoring -->
 <div class="section">
-  <div class="section-title section-title-diag">Diagnose &amp; Monitoring</div>
+  <div class="section-title section-title-diag">Diagnostics &amp; Monitoring</div>
   <div class="section-body">
     <div class="hint hint-diag">
-      <b>Voraussetzung:</b> eine markierte Datenbank im Baum links.
+      <b>Requirement:</b> a selected database in the tree on the left.
     </div>
     <table class="cards"><tr>
       <td><a href="tb://activitymonitor"><div class="card card-featured"><div class="badge badge-hot">ACT</div>
-        <div class="title">Activity Monitor<span class="tag-rec">Empfohlen</span></div>
-        <div class="desc">Attachments/Statements live</div></div></a></td>
+        <div class="title">Activity Monitor<span class="tag-rec">Recommended</span></div>
+        <div class="desc">Attachments and statements live</div></div></a></td>
       <td><a href="tb://sqlmonitor"><div class="card"><div class="badge badge-alt">MON</div>
-        <div class="title">SQL-Monitor</div>
-        <div class="desc">SQL-Statements live verfolgen</div></div></a></td>
+        <div class="title">SQL Monitor</div>
+        <div class="desc">Trace SQL statements live</div></div></a></td>
       <td><a href="tb://integrity"><div class="card"><div class="badge badge-alt">CHK</div>
-        <div class="title">DB-Integrit&auml;t</div>
-        <div class="desc">Zeichens&auml;tze validieren</div></div></a></td>
+        <div class="title">DB Integrity</div>
+        <div class="desc">Validate field character sets</div></div></a></td>
       <td><a href="tb://sqlparser"><div class="card"><div class="badge badge-alt">PRS</div>
-        <div class="title">SQL-Parser</div>
-        <div class="desc">SQL analysieren (ohne DB)</div></div></a></td>
+        <div class="title">SQL Parser</div>
+        <div class="desc">Analyze SQL (no DB required)</div></div></a></td>
     </tr>
     <tr>
       <td><a href="tb://recalcstats"><div class="card"><div class="badge badge-alt">STA</div>
-        <div class="title">Statistiken</div>
+        <div class="title">Recalc Statistics</div>
         <div class="desc">SET STATISTICS INDEX</div></div></a></td>
     </tr></table>
   </div>
 </div>
 
-<!-- Konfiguration -->
+<!-- Configuration -->
 <div class="section">
-  <div class="section-title">Konfiguration</div>
+  <div class="section-title">Configuration</div>
   <div class="section-body">
     <div class="hint">
-      Globale Einstellungen, in der INI-Datei gespeichert.
+      Global settings, stored in the INI file.
     </div>
     <table class="cards"><tr>
       <td><a href="tb://setfbclient"><div class="card"><div class="badge badge-gray">LIB</div>
-        <div class="title">FB-Client w&auml;hlen</div>
-        <div class="desc">Client-Bibliothek wechseln</div></div></a></td>
+        <div class="title">Select FB Client</div>
+        <div class="desc">Change the client library</div></div></a></td>
       <td><a href="tb://theme"><div class="card"><div class="badge badge-gray">THM</div>
-        <div class="title">Design</div>
-        <div class="desc">Farbschema &auml;ndern</div></div></a></td>
+        <div class="title">Theme</div>
+        <div class="desc">Change the color scheme</div></div></a></td>
       <td><a href="tb://editorfont"><div class="card"><div class="badge badge-gray">FNT</div>
-        <div class="title">Editor-Schrift</div>
-        <div class="desc">SQL-Editor-Schriftart</div></div></a></td>
+        <div class="title">Editor Font</div>
+        <div class="desc">SQL editor font</div></div></a></td>
     </tr></table>
   </div>
 </div>
 
-<!-- Neuigkeiten -->
+<!-- What's new -->
 <div class="section">
-  <div class="section-title">Neuigkeiten</div>
+  <div class="section-title">What's New</div>
   <div class="section-body">
-    <div class="changelog"><div class="vdate">Version 1.2.1.1288 &mdash; 10.10.2026</div>
-      FastCSVImport/Export &middot; Server-Aliase &middot; CloneTable mit Firebird
-      Row-by-Row und Batch-API &middot; CSV Bulk Export mit Preset-Editor.</div>
-    <div class="changelog"><div class="vdate">Version 1.2.1.1286 &mdash; 05.09.2026</div>
-      IBX4Lazarus 2.7.12 &middot; DBReader &quot;Tabelle aus Daten&quot; &middot;
-      PascalScript-Studio reaktiviert.</div>
-    <div class="changelog"><div class="vdate">Version 1.2.1.1280 &mdash; 26.07.2026</div>
-      CloneTable &middot; Data Editor massiv erweitert &middot; Create Table from
-      DataSet &middot; Bulk Export &middot; Session-Passwort-Cache.</div>
+    <div class="changelog"><div class="vdate">Version 1.2.1.1288 &mdash; 2026-10-10</div>
+      FastCSVImport/Export &middot; Server aliases &middot; CloneTable with Firebird
+      row-by-row and batch API &middot; CSV Bulk Export with preset editor.</div>
+    <div class="changelog"><div class="vdate">Version 1.2.1.1286 &mdash; 2026-09-05</div>
+      IBX4Lazarus 2.7.12 &middot; DBReader "table from data" &middot;
+      PascalScript Studio re-enabled.</div>
+    <div class="changelog"><div class="vdate">Version 1.2.1.1280 &mdash; 2026-07-26</div>
+      CloneTable &middot; Data Editor massively extended &middot; Create Table from
+      DataSet &middot; Bulk Export &middot; Session password cache.</div>
   </div>
 </div>
 
-<!-- Hilfe -->
+<!-- Help & Info -->
 <div class="section">
-  <div class="section-title">Hilfe &amp; Info</div>
+  <div class="section-title">Help &amp; Info</div>
   <div class="section-body">
-    <a href="tb://checkupdate" class="btn">Nach Updates suchen</a>
-    <a href="tb://about" class="btn btn-sec">&Uuml;ber TurboBird</a>
-    <a href="tb://exit" class="btn btn-sec">Beenden</a>
+    <a href="tb://checkupdate" class="btn">Check for Updates</a>
+    <a href="tb://about" class="btn btn-sec">About TurboBird</a>
+    <a href="tb://exit" class="btn btn-sec">Exit</a>
     <div style="margin-top: 10px; font-size: 11px; color: #757575;">
-      <b>Tipp:</b> Objekt im Baum markieren und <b>Shift+F10</b> dr&uuml;cken,
-      um das Kontextmen&uuml; zu &ouml;ffnen.
+      <b>Tip:</b> Select an object in the tree and press <b>Shift+F10</b>
+      to open the context menu.
     </div>
   </div>
 </div>
@@ -303,7 +324,7 @@ a:hover     { text-decoration: underline; }
 
 <div class="footer">
   TurboBird &middot; Firebird Admin Tool &middot; &copy; 2026<br>
-  Erste Schritte: Server registrieren &rarr; Datenbank anlegen &rarr; Loslegen
+  First steps: Register a server &rarr; Add a database &rarr; Get to work
 </div>
 
 </body>

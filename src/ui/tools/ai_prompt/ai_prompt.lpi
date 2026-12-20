@@ -49,9 +49,8 @@
         <ComponentName Value="fmAIPromptForm"/>
         <HasResources Value="True"/>
         <ResourceBaseClass Value="Form"/>
-        <IsVisibleTab Value="True"/>
         <EditorIndex Value="3"/>
-        <TopLine Value="589"/>
+        <TopLine Value="591"/>
         <CursorPos Y="622"/>
         <UsageCount Value="33"/>
         <Loaded Value="True"/>
@@ -61,8 +60,7 @@
         <Filename Value="uOllamaAgent.pas"/>
         <IsPartOfProject Value="True"/>
         <EditorIndex Value="2"/>
-        <TopLine Value="283"/>
-        <CursorPos X="100" Y="361"/>
+        <CursorPos X="19" Y="14"/>
         <UsageCount Value="33"/>
         <Loaded Value="True"/>
       </Unit>
@@ -98,20 +96,16 @@
         <CursorPos X="15" Y="44"/>
         <UsageCount Value="10"/>
       </Unit>
+      <Unit>
+        <Filename Value="uAIContext.pas"/>
+        <IsVisibleTab Value="True"/>
+        <EditorIndex Value="4"/>
+        <CursorPos X="50" Y="8"/>
+        <UsageCount Value="10"/>
+        <Loaded Value="True"/>
+      </Unit>
     </Units>
-    <JumpHistory HistoryIndex="29">
-      <Position>
-        <Filename Value="uaisettings.pas"/>
-        <Caret Line="33" Column="22" TopLine="16"/>
-      </Position>
-      <Position>
-        <Filename Value="uaisettings.pas"/>
-        <Caret Line="132" Column="38" TopLine="119"/>
-      </Position>
-      <Position>
-        <Filename Value="uaisettings.pas"/>
-        <Caret Line="31" Column="7" TopLine="14"/>
-      </Position>
+    <JumpHistory HistoryIndex="28">
       <Position>
         <Filename Value="uaisettings.pas"/>
         <Caret Line="49" Column="47" TopLine="21"/>
@@ -219,6 +213,18 @@
       <Position>
         <Filename Value="fmAIPrompt.pas"/>
         <Caret Line="623" Column="16" TopLine="611"/>
+      </Position>
+      <Position>
+        <Filename Value="fmAIPrompt.pas"/>
+        <Caret Line="622" TopLine="591"/>
+      </Position>
+      <Position>
+        <Filename Value="uAIContext.pas"/>
+        <Caret Line="9" Column="5"/>
+      </Position>
+      <Position>
+        <Filename Value="uOllamaAgent.pas"/>
+        <Caret Line="14" Column="19"/>
       </Position>
     </JumpHistory>
   </ProjectOptions>

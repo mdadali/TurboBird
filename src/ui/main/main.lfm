@@ -1,7 +1,7 @@
 inherited fmMain: TfmMain
-  Left = 397
+  Left = 418
   Height = 668
-  Top = 232
+  Top = 335
   Width = 1486
   Caption = 'TurboBird Admin for Firebird'
   ClientHeight = 639
@@ -5921,7 +5921,6 @@ inherited fmMain: TfmMain
       end
       object mnAIPrompt: TMenuItem
         Caption = 'AI Interface'
-        Visible = False
         OnClick = mnAIPromptClick
       end
     end

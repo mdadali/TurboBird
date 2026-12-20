@@ -7,7 +7,7 @@ interface
 uses
   LCLIntf, LCLType, Classes, SysUtils, Forms, Controls, Graphics, Dialogs,
   StdCtrls, Spin, ExtCtrls, ComCtrls, Buttons, DBCtrls, DBGrids, SynEdit,
-  RxDBGrid, IBQuery, IBDatabase, fphttpclient, fpjson, jsonparser, DB,
+  RxDBGrid, HtmlView, IBQuery, IBDatabase, fphttpclient, fpjson, jsonparser, DB,
   uAiSettings, uOllamaAgent, uAIContext;
 
 type
@@ -19,6 +19,7 @@ type
     DBNavigator1: TDBNavigator;
     FPriceBtn: TButton;
     FResponseMemo: TMemo;
+    HtmlViewer1: THtmlViewer;
     IBDatabase1: TIBDatabase;
     IBQuery1: TIBQuery;
     IBTransaction1: TIBTransaction;
@@ -561,12 +562,22 @@ var
   i, j, k: Integer;
   URL: string;
 begin
-  {if not Assigned(FAgentThread) then
+  if not Assigned(FAgentThread) then
   begin
     FCheckTimer.Enabled := False;
     Exit;
   end;
-  if not FAgentThread.Finished then Exit;
+  if not FAgentThread.Finished then
+  begin
+    { Live-Vorschau: zeigt den bisher empfangenen Stream-Text waehrend der Agent laeuft }
+    if FResponseMemo.Text <> FAgentThread.StreamText then
+    begin
+      FResponseMemo.Font.Color := clWindowText;
+      FResponseMemo.Text := FAgentThread.StreamText;
+      FResponseMemo.SelStart := Length(FResponseMemo.Text);
+    end;
+    Exit;
+  end;
 
   FCheckTimer.Enabled := False;
   Agent := FAgentThread;
@@ -629,7 +640,7 @@ begin
     Agent.Free;
     FSendBtn.Enabled := True;
     Screen.Cursor := crDefault;
-  end; }
+  end;
 end;
 
 function TfmAIPromptForm.GetSQLFromPrompt: string;
