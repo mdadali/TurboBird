@@ -5,6 +5,25 @@ Neuigkeiten für TurboBird
 - : entfernt
 
 
+TurboBird v1.2.1.1292
+
+Build-Datum & -Zeit: 31.12.2026, 23:45
+
++ Linux auf ARM64 (aarch64)
+  TurboBird ist jetzt auch als ARM64-Version für Linux erhältlich.
+  Getestet und lauffähig auf Amlogic S905W (Armbian).
+
++ macOS auf Intel (x86_64)
+  Erstmals verfügbar. Der Build liegt vor, wurde aber noch nicht auf einem
+  Mac getestet. Rückmeldungen sind willkommen.
+
+
+* Fehler beim Registrieren einer Datenbank über den „...“-Button unter Windows
+  Nach der Auswahl der Datenbankdatei wurden Servername und Port automatisch
+  vorangestellt, die Registrierung schlug jedoch fehl. Derselbe Fehler betraf
+  Backup und „Clone Table“, die den Dateipfad aus der Verbindung ableiten.
+
+
 TurboBird v1.2.1.1290
 
 Build-Datum & -Zeit: 06.12.2026, 16:15

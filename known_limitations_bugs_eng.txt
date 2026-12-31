@@ -88,3 +88,40 @@ Bug report submitted to Tony Whyman on <date>.
 
 [Data Editor]
 - Currently unstable and under active development.
+
+[macOS (Darwin) build from Linux with FPC 3.2.2]
+- The cross build for macOS fails at the linking stage although compilation
+  completes without errors. Message:
+
+    Warning: (9011) Object rtti.o not found, Linking may fail !
+    x86_64-linux-ld: cannot find rtti.o
+    TurboBird.lpr(202,0) Error: Error while linking
+
+- The cause is a Free Pascal issue, not a TurboBird issue: when compiling
+  rtl-objpas/src/inc/rtti.pp for Darwin, FPC 3.2.2 emits global jump labels
+  inside .cfi_startproc/.cfi_endproc blocks in the generated assembly file.
+  The Apple assembler (clang from LLVM 18 onwards) rejects this:
+
+    rtti.s:12:1: error: non-private labels cannot appear between
+    .cfi_startproc / .cfi_endproc pairs
+
+  As a result, building the Darwin cross RTL fails on unit rtti and the
+  object file rtti.o is never installed — only rtti.ppu is left behind.
+
+- Affected: all Darwin targets (x86_64-darwin and i386-darwin), independent
+  of the host system; it only goes unnoticed on Windows because a different
+  toolchain is used there.
+
+- Fixed upstream: FPC commits e749c81040 and 13a5cdb8fa (trunk), backported
+  as 7fc1f697e9 (fixes_3_2) and 56baf314b5 (release_3_2_4).
+  The error no longer occurs with FPC 3.2.4 and later.
+
+- Workaround without an FPC upgrade: recompile rtti.pp with the matching
+  cross compiler (-al keeps the generated .s file), strip all .cfi_
+  directives from the .s file, assemble it with the Apple clang and copy
+  only the resulting rtti.o into the units directory of the FPC
+  installation (units/<target>-darwin/rtl-objpas/). The existing rtti.ppu
+  is left untouched so that the remaining RTL units stay valid.
+
+- Recommendation: use FPC 3.2.4 or later. The workaround does not survive an
+  fpcupdeluxe update and has to be applied again afterwards.

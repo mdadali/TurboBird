@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, SysUtils, FileUtil, LResources, Forms, Controls, Graphics, Dialogs,
-  ExtCtrls, StdCtrls, Buttons, LCLIntf, ComCtrls, GifAnim, rxctrls,
+  ExtCtrls, StdCtrls, Buttons, LCLIntf, ComCtrls, rxctrls,
   turbocommon,
   uthemeselector;
 
@@ -19,10 +19,11 @@ type
 
   TfmAbout = class(TForm)
     bbtnClose: TBitBtn;
-    GifAnim1: TGifAnim;
+    btnCredits: TButton;
+    chip1: TLabel;
+    chip2: TLabel;
+    chip3: TLabel;
     Image2: TImage;
-    Image3: TImage;
-    Image4: TImage;
     Label1: TLabel;
     Label10: TLabel;
     Label11: TLabel;
@@ -39,41 +40,31 @@ type
     laWebSite: TLabel;
     lbFPCVersion: TLabel;
     lbLazarus: TLabel;
+    lbLicense: TLabel;
     lbOSInfo: TLabel;
     lbPgmVersion: TLabel;
+    lbPowered: TLabel;
+    lbVerBadge: TLabel;
     lbVersionDate: TLabel;
     lbVersionTime: TLabel;
     lbWidgetSet: TLabel;
-    PageControl1: TPageControl;
     Panel1: TPanel;
-    Panel2: TPanel;
-    pnlMWA: TPanel;
-    pnlPowered: TPanel;
+    pnlInfo: TPanel;
     pnlTitle: TPanel;
-    pnlTop: TPanel;
     ProgressBar1: TProgressBar;
     SecretPanel1: TSecretPanel;
-    TabSheet1: TTabSheet;
-    TabSheet2: TTabSheet;
-    Timer1: TTimer;
     procedure bbtnCloseClick(Sender: TObject);
+    procedure btnCreditsClick(Sender: TObject);
     procedure FormClose(Sender: TObject; var CloseAction: TCloseAction);
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
-    procedure GifAnim1Click(Sender: TObject);
-    procedure Image4Click(Sender: TObject);
-    procedure Label2Click(Sender: TObject);
-    procedure Label6Click(Sender: TObject);
     procedure laWebSiteClick(Sender: TObject);
-    procedure PageControl1Change(Sender: TObject);
-    procedure pnlTopClick(Sender: TObject);
-    procedure Timer1Timer(Sender: TObject);
   private
     { private declarations }
   public
     procedure Init;
     { public declarations }
-  end; 
+  end;
 
 var
   fmAbout: TfmAbout;
@@ -89,93 +80,48 @@ begin
   OpenURL(laWebSite.Caption);
 end;
 
-procedure TfmAbout.PageControl1Change(Sender: TObject);
+procedure TfmAbout.btnCreditsClick(Sender: TObject);
 begin
-  SecretPanel1.Active := (PageControl1.PageIndex = 1);
-end;
-
-procedure TfmAbout.pnlTopClick(Sender: TObject);
-begin
-
-end;
-
-procedure TfmAbout.Timer1Timer(Sender: TObject);
-begin
-  GifAnim1.Left := GifAnim1.Left + 10;
-  if  GifAnim1.Left > self.Width then
-    GifAnim1.Left := 0 - GifAnim1.Width;
+  SecretPanel1.Visible := not SecretPanel1.Visible;
+  SecretPanel1.Active  := SecretPanel1.Visible;
+  if SecretPanel1.Visible then
+    SecretPanel1.BringToFront;
 end;
 
 procedure TfmAbout.Init;
 begin
-  {lbPgmVersion.Caption:= 'Version ' + fmMain.Version;
-  lbVersionDate.Caption:= fmMain.VersionDate;
-  laTarget.Caption:= 'Target : ' + Target + '-' + Arch;
-  }
-  //lbPgmVersion.Caption := GetProgramVersion;
-  lbPgmVersion.Caption := VERSION; //from version.inc
-  //lbPgmVersion.Caption := ExtractVersionFromName(Application.ExeName);
-  lbLazarus.Caption    := GetLazarusVersion;
-  lbFPCVersion.Caption := GetFPCVersion;
-  lbOSInfo.Caption     := GetOSInfo;
-  lbWidgetSet.Caption  := GetLCLWidgetSet;
-  lbVersionDate.Caption:= GetProgramBuildDate;
-  lbVersionTime.Caption:= GetProgramBuildTime;
-end;
-
-procedure TfmAbout.Label6Click(Sender: TObject);
-begin
-  OpenURL('http://lazarus.freepascal.org');
+  lbPgmVersion.Caption  := VERSION;          //from version.inc
+  lbVerBadge.Caption    := 'v' + VERSION;
+  lbLazarus.Caption     := GetLazarusVersion;
+  lbFPCVersion.Caption  := GetFPCVersion;
+  lbOSInfo.Caption      := GetOSInfo;
+  lbWidgetSet.Caption   := GetLCLWidgetSet;
+  lbVersionDate.Caption := GetProgramBuildDate;
+  lbVersionTime.Caption := GetProgramBuildTime;
 end;
 
 procedure TfmAbout.FormClose(Sender: TObject; var CloseAction: TCloseAction);
 begin
-  Timer1.Enabled := false;
+  SecretPanel1.Visible := False;
+  SecretPanel1.Active  := False;
 end;
 
 procedure TfmAbout.FormCreate(Sender: TObject);
 begin
-  pnlTitle.Width := self.Width;
-  pnlPowered.Width := self.Width;
-  pnlTop.Width := self.Width;
-  GifAnim1.Width := self.Width;
-  pnlMWA.Width := self.Width;
   Init;
 end;
 
 procedure TfmAbout.FormShow(Sender: TObject);
-var BasePath, ImagesPath, GifAnimFile: string;
 begin
-  GifAnim1.Left := -150;
-  BasePath := IncludeTrailingPathDelimiter(ExtractFilePath(Application.ExeName));
-  GifAnimFile  := BasePath + PathDelim + 'system' + PathDelim + 'images' + PathDelim + 'fpc_running_logo_backup.gif';
-  if FileExists(GifAnimFile) then
-  begin
-    Timer1.Enabled := true;
-    GifAnim1.FileName := GifAnimFile;
-    GifAnim1.Animate := true;
-  end;
-end;
-
-procedure TfmAbout.GifAnim1Click(Sender: TObject);
-begin
-  OpenURL('https://www.lazarus-ide.org');
-end;
-
-procedure TfmAbout.Image4Click(Sender: TObject);
-begin
-  OpenURL('https://www.mwasoftware.co.uk');
-end;
-
-procedure TfmAbout.Label2Click(Sender: TObject);
-begin
-
+  SecretPanel1.Visible := False;
+  SecretPanel1.Active  := False;
+  // On the startup splash lpr hides bbtnClose; hide Credits there too,
+  // so the splash shows no buttons and the About dialog shows both.
+  btnCredits.Visible   := bbtnClose.Visible;
 end;
 
 procedure TfmAbout.bbtnCloseClick(Sender: TObject);
 begin
-  Timer1.Enabled := false;
-  GifAnim1.Animate := false;
   Close;
 end;
 
@@ -183,4 +129,3 @@ initialization
   {$I about.lrs}
 
 end.
-

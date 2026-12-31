@@ -10542,6 +10542,8 @@ end;
       {$include x86.inc}
     {$elseif defined(cpupowerpc)}
       {$include powerpc.inc}
+    {$elseif defined(cpuaarch64)}
+      {$include arm64.inc}
     {$elseif defined(cpuarm)}
       {$include arm.inc}
     {$elseif defined(CPUX86_64)}
@@ -12320,6 +12322,14 @@ end;
 
 function MyAllMethodsHandler2(Self: PScriptMethodInfo; const Stack: PPointer; _EDX, _ECX: Pointer): Integer; forward;
 
+{$IFDEF CPUAARCH64}
+{ AArch64: native Methodenaufrufe laufen ueber arm64call (arm64sysv.S);
+  ein PascalScript-eigener Handler wird nicht benoetigt. }
+procedure MyAllMethodsHandler;
+begin
+end;
+{$ELSE}
+
 procedure MyAllMethodsHandler;
 {$ifdef CPUX64}
 asm
@@ -12353,7 +12363,10 @@ asm
   mov eax, ecx
 end;
 {$endif}
+{$ENDIF}
 
+{$IFNDEF CPUAARCH64}
+{ Auf AArch64 liefert arm64.inc diese Funktion. }
 function ResultAsRegister(b: TPSTypeRec): Boolean;
 begin
   case b.BaseType of
@@ -12386,6 +12399,7 @@ begin
     Result := false;
   end;
 end;
+{$ENDIF}
 
 function SupportsRegister(b: TPSTypeRec): Boolean;
 begin
@@ -12444,6 +12458,8 @@ procedure PutOnFPUStackExtended(ft: extended);
 var
   tempFt: extended;
 begin
+{$IFNDEF CPUAARCH64}
+  { x87 existiert auf AArch64 nicht; der Pfad wird dort nicht benutzt. }
 {$IFDEF CPU64}
   {$IFDEF WINDOWS}
     tempFt := ft;
@@ -12459,6 +12475,8 @@ begin
   asm
     fld tbyte ptr [ft]
   end;
+{$ENDIF}
+
 {$ENDIF}
 end;
 

@@ -4397,6 +4397,46 @@ begin
 end;
 
 { ============================================================
+  ConnStrSeparatorPos: Position des Trenndoppelpunkts in einem
+  Firebird-Connection-String der Form '[host[/port]:]pfad'.
+
+  Rueckgabe:
+    > 0  Position des ':' das Host und Pfad trennt
+    0    kein Host-Anteil vorhanden (reiner Dateipfad)
+
+  Wichtig (Windows): Ein Laufwerksbuchstabe ('C:\...') darf NICHT
+  als Trenner gewertet werden. Deshalb wird bewusst der ERSTE
+  Doppelpunkt genommen und nicht der letzte: bei
+  'localhost/3050:C:\data\test.fdb' ist der erste ':' der
+  Trenner, der letzte gehoert zum Laufwerk.
+
+  Getestet mit:
+    'localhost/3050:C:\data\test.fdb'  -> 15 (Host/Pfad-Trenner)
+    'C:\data\test.fdb'                 -> 0
+    '\\srv\share\test.fdb'               -> 0
+    '/opt/firebird/data/test.fdb'        -> 0
+    'host:employee.fdb'                  -> 5
+  ============================================================ }
+function ConnStrSeparatorPos(const S: string): Integer;
+begin
+  Result := 0;
+  if S = '' then
+    Exit;
+
+  // Reiner Windows-Pfad: 'C:\...' oder 'C:/...'
+  if (Length(S) >= 2) and (S[2] = ':') and
+     ((S[1] in ['A'..'Z']) or (S[1] in ['a'..'z'])) then
+    Exit;
+
+  // Reiner Unix-Pfad: '/opt/...'
+  if S[1] = '/' then
+    Exit;
+
+  // Ansonsten: host[/port]:pfad -> erster ':' ist der Trenner
+  Result := Pos(':', S);
+end;
+
+{ ============================================================
   ParseDBConnectionString: Zerlegt einen Firebird-ConnStr in
   Hostname, Port und Dateipfad.
 
@@ -4442,7 +4482,7 @@ begin
   end;
 
   // Firebird-ConnStr: host[/port]:path
-  P := LastDelimiter(':', S);
+  P := ConnStrSeparatorPos(S);
   if P = 0 then
   begin
     // Kein ':' vorhanden → als reinen Pfad behandeln
@@ -4676,9 +4716,10 @@ begin
   end;
 
   // Ansonsten: Firebird-typische ConnStrings
-  // host[:port]:<filename>
-  // Wir suchen die LETZTE ':' – danach kommt der Pfad
-  p := LastDelimiter(':', s);
+  // [host[/port]:]pfad
+  // Wir suchen den ERSTEN ':' – das ist der Trenner. Der letzte ':'
+  // kann zum Windows-Laufwerk gehoeren (C:\...) und ist kein Trenner.
+  p := ConnStrSeparatorPos(s);
 
   if p > 0 then
     Result := Copy(s, p + 1, Length(s))

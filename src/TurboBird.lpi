@@ -23,13 +23,13 @@
       <MajorVersionNr Value="1"/>
       <MinorVersionNr Value="2"/>
       <RevisionNr Value="1"/>
-      <BuildNr Value="1801"/>
+      <BuildNr Value="1811"/>
       <StringTable ProductName="Turbobird" ProductVersion="1.2.1.1289"/>
     </VersionInfo>
     <MacroValues Count="1">
       <Macro1 Name="LCLWidgetType" Value="gtk2"/>
     </MacroValues>
-    <BuildModes Count="15">
+    <BuildModes Count="17">
       <Item1 Name="x86_64-linux64-gtk2-debug" Default="True"/>
       <Item2 Name="x86_64-linux64-gtk2-release">
         <MacroValues Count="1">
@@ -245,7 +245,7 @@
               <CompileReasons Build="False" Run="False"/>
             </ExecuteBefore>
             <ExecuteAfter>
-              <Command Value="sh /home/maurog/daten/mustafa/entwicklung/linux/lazarus/turbobird/bin/x86_64-win64-win-debug/TurboBird_x86_64-win64-win-debug/start_turbird_win64_debug_wine.sh"/>
+              <Command Value="./choose_target_script.sh $(TargetFile)"/>
               <CompileReasons Build="False" Run="False"/>
             </ExecuteAfter>
           </Other>
@@ -300,7 +300,7 @@
               <CompileReasons Run="False"/>
             </ExecuteAfter>
           </Other>
-          <CompileReasons Compile="False"/>
+          <CompileReasons Run="False"/>
         </CompilerOptions>
       </Item6>
       <Item7 Name="i386_Win32-win-debug">
@@ -686,11 +686,11 @@
             </OtherDefines>
             <ExecuteBefore>
               <Command Value="./gen_versions_scripts.sh"/>
-              <CompileReasons Compile="False" Build="False" Run="False"/>
+              <CompileReasons Run="False"/>
             </ExecuteBefore>
             <ExecuteAfter>
               <Command Value="./choose_target_script.sh $(TargetFile)"/>
-              <CompileReasons Compile="False" Build="False" Run="False"/>
+              <CompileReasons Run="False"/>
             </ExecuteAfter>
           </Other>
         </CompilerOptions>
@@ -724,7 +724,7 @@
             <TargetCPU Value="x86_64"/>
             <TargetOS Value="darwin"/>
             <Optimizations>
-              <OptimizationLevel Value="0"/>
+              <OptimizationLevel Value="3"/>
             </Optimizations>
           </CodeGeneration>
           <Linking>
@@ -751,7 +751,7 @@
               <CompileReasons Run="False"/>
             </ExecuteBefore>
             <ExecuteAfter>
-              <Command Value="./choose_target_script.sh $(TargetFile)"/>
+              <Command Value="./darwin_release_after.sh $(TargetFile)"/>
               <CompileReasons Run="False"/>
             </ExecuteAfter>
           </Other>
@@ -819,8 +819,118 @@
           </Other>
         </CompilerOptions>
       </Item15>
+      <Item16 Name="aarch64-linux64-gtk2-debug">
+        <MacroValues Count="1">
+          <Macro1 Name="LCLWidgetType" Value="gtk2"/>
+        </MacroValues>
+        <CompilerOptions>
+          <Version Value="11"/>
+          <Target>
+            <Filename Value="../bin/${BuildMode}/TurboBird_${BuildMode}/TurboBird_${BuildMode}"/>
+          </Target>
+          <SearchPaths>
+            <IncludeFiles Value="$(ProjOutDir);components/uib/source;components/PascalScript/Source"/>
+            <OtherUnitFiles Value="libs;getdeclarations;deps;common;ui/base_form;ui/about;ui/createdb;ui/createtrigger;ui/enterpassword;ui/main;ui/newdomain;ui/newgenerator;ui/querywindow;ui/registerdb;ui/tablemanage;ui/udfinfo;ui/viewdomain;ui/viewgenerator;ui/viewstoredprocedure;ui/viewtrigger;ui/viewview;ui/setfirebirdclient;ui/sqlhistory;ui/updatechecker;ui/userpermissions;ui/permissionmanage;ui/executer;utils;ui/firebirdconfig;ui/calender;ui/createuser;ui/changepassword;ui/dbinfo;ui/comparison;ui/newconstraint;ui/DBAdmin/dlg;datamodules;ui/openquerybuilder;ui/CheckDBIntegrity;ui/sqlmonitor;utils/data_exporters;ui/loginservicemanager;ui/serverregistry;utils/gtk_theme_selector;ui/DBAdmin;ui/scriptengine;ui/activitymonitor;ui/edit_tabledata_new;ui/forign_key_table;ui/ibx_design;ui/tools/DBReader/DBReader;ui/tools/DBReader/NovaLib;ui/tools/DataEditor;ui/tools/PascalScript_IDE/source/designer;ui/tools/PascalScript_IDE/source/editor;ui/tools/PascalScript_IDE/source/common;components/PascalScript/Source;components/PascalScript/Source/ThirdParty/dialogs;components/PascalScript/Source/ThirdParty/common;components/PascalScript/Source/ThirdParty/IBX;components/PascalScript/Source/ThirdParty/dbctrls;components/jvdesign;ui/dialogs;ui/tools/sqlparser;ui/ServerDBFieldSelector;ui/csv_bulk_export;ui/clone_table;components/uib/source;components/uib/misc/IFPS3;ui/tools/CrossRDBMSTransfer;ui/tools/CrossRDBMSTransfer/OI_Connector;ui/tools/ai_prompt;ui/dialogs/msgdlg"/>
+            <UnitOutputDirectory Value="../bin/${BuildMode}/unitoutput"/>
+          </SearchPaths>
+          <Parsing>
+            <SyntaxOptions>
+              <IncludeAssertionCode Value="True"/>
+            </SyntaxOptions>
+          </Parsing>
+          <CodeGeneration>
+            <Checks>
+              <IOChecks Value="True"/>
+              <RangeChecks Value="True"/>
+              <OverflowChecks Value="True"/>
+              <StackChecks Value="True"/>
+            </Checks>
+            <TargetCPU Value="aarch64"/>
+            <TargetOS Value="linux"/>
+            <Optimizations>
+              <OptimizationLevel Value="0"/>
+            </Optimizations>
+          </CodeGeneration>
+          <Linking>
+            <Debugging>
+              <DebugInfoType Value="dsDwarf2Set"/>
+              <UseHeaptrc Value="True"/>
+            </Debugging>
+          </Linking>
+          <Other>
+            <CustomOptions Value="-O2
+-dDEBUG
+-dUseCThreads
+-dSCRIPTER_EMBEDDED
+-dPS_USESSUPPORT
+-dFB40"/>
+            <ExecuteBefore>
+              <Command Value="./aarch64_build_prepare.sh"/>
+              <CompileReasons Run="False"/>
+            </ExecuteBefore>
+            <ExecuteAfter>
+              <Command Value="./choose_target_script.sh $(TargetFile)"/>
+              <CompileReasons Run="False"/>
+            </ExecuteAfter>
+          </Other>
+        </CompilerOptions>
+      </Item16>
+      <Item17 Name="aarch64-linux64-gtk2-release">
+        <MacroValues Count="1">
+          <Macro1 Name="LCLWidgetType" Value="gtk2"/>
+        </MacroValues>
+        <CompilerOptions>
+          <Version Value="11"/>
+          <Target>
+            <Filename Value="../bin/${BuildMode}/TurboBird_${BuildMode}/TurboBird_${BuildMode}"/>
+          </Target>
+          <SearchPaths>
+            <IncludeFiles Value="$(ProjOutDir);components/uib/source;components/PascalScript/Source"/>
+            <OtherUnitFiles Value="libs;getdeclarations;deps;common;ui/about;ui/createdb;ui/createtrigger;ui/enterpassword;ui/main;ui/newdomain;ui/newgenerator;ui/querywindow;ui/registerdb;ui/tablemanage;ui/udfinfo;ui/viewdomain;ui/viewgenerator;ui/viewstoredprocedure;ui/viewtrigger;ui/viewview;ui/setfirebirdclient;ui/sqlhistory;ui/updatechecker;ui/userpermissions;ui/permissionmanage;ui/executer;ui/neweditfield;utils;ui/firebirdconfig;ui/calender;ui/createuser;ui/changepassword;ui/dbinfo;ui/comparison;ui/newconstraint;ui/DBAdmin/dlg;datamodules;ui/openquerybuilder;ui/CheckDBIntegrity;ui/sqlmonitor;utils/data_exporters;ui/loginservicemanager;ui/serverregistry;utils/gtk_theme_selector;ui/DBAdmin;ui/scriptengine;ui/activitymonitor;ui/edit_tabledata_new;ui/forign_key_table;ui/ibx_design;ui/tools/DBReader/DBReader;ui/tools/DBReader/NovaLib;ui/tools/DataEditor;ui/tools/PascalScript_IDE/source/designer;ui/tools/PascalScript_IDE/source/editor;ui/tools/PascalScript_IDE/source/common;components/uib/source;components/uib/misc/IFPS3;components/PascalScript/Source;components/PascalScript/Source/ThirdParty/uib;components/PascalScript/Source/ThirdParty/dialogs;components/PascalScript/Source/ThirdParty/common;components/PascalScript/Source/ThirdParty/IBX;components/PascalScript/Source/ThirdParty/dbctrls;components/jvdesign;ui/dialogs;ui/tools/sqlparser;ui/ServerDBFieldSelector;ui/csv_bulk_export;ui/clone_table;ui/tools/CrossRDBMSTransfer;ui/tools/CrossRDBMSTransfer/OI_Connector;ui/tools/ai_prompt;ui/base_form;ui/dialogs/msgdlg"/>
+            <UnitOutputDirectory Value="../bin/${BuildMode}/unitoutput"/>
+          </SearchPaths>
+          <Parsing>
+            <SyntaxOptions>
+              <IncludeAssertionCode Value="True"/>
+            </SyntaxOptions>
+          </Parsing>
+          <CodeGeneration>
+            <Checks>
+              <IOChecks Value="True"/>
+              <OverflowChecks Value="True"/>
+              <StackChecks Value="True"/>
+            </Checks>
+            <TargetCPU Value="aarch64"/>
+            <TargetOS Value="linux"/>
+            <Optimizations>
+              <OptimizationLevel Value="4"/>
+            </Optimizations>
+            <SmallerCode Value="True"/>
+          </CodeGeneration>
+          <Linking>
+            <Debugging>
+              <GenerateDebugInfo Value="False"/>
+              <DebugInfoType Value="dsDwarf2Set"/>
+            </Debugging>
+          </Linking>
+          <Other>
+            <CustomOptions Value="-dUseCThreads
+-dWITH_GTK2_IM
+-dSCRIPTER_EMBEDDED
+-dPS_USESSUPPORT"/>
+            <ExecuteBefore>
+              <Command Value="./aarch64_build_prepare.sh"/>
+              <CompileReasons Run="False"/>
+            </ExecuteBefore>
+            <ExecuteAfter>
+              <Command Value="./choose_target_script.sh $(TargetFile)"/>
+              <CompileReasons Run="False"/>
+            </ExecuteAfter>
+          </Other>
+        </CompilerOptions>
+      </Item17>
       <SharedMatrixOptions Count="5">
-        <Item1 ID="844124804436" Modes="x86_64-linux64-gtk2-debug,x86_64-linux64-gtk2-release,i386_linux32-gtk-debug,i386_linux32-gtk2-release" Type="IDEMacro" MacroName="LCLWidgetType" Value="gtk2"/>
+        <Item1 ID="844124804436" Modes="x86_64-linux64-gtk2-debug,x86_64-linux64-gtk2-release,i386_linux32-gtk-debug,i386_linux32-gtk2-release,aarch64-linux64-gtk2-debug,aarch64-linux64-gtk2-release" Type="IDEMacro" MacroName="LCLWidgetType" Value="gtk2"/>
         <Item2 ID="875199933056" Modes="x86_64-linux64-gtk3-debug" Type="IDEMacro" MacroName="LCLWidgetType" Value="gtk3"/>
         <Item3 ID="013957187272" Modes="x86_64-darwin64-cocoa-debug,x86_64-darwin64-cocoa-release" Type="IDEMacro" MacroName="LCLWidgetType" Value="cocoa"/>
         <Item4 ID="799143915312" Modes="x86_64-linux64-qt5-debug,x86_64-linux64-qt5-release" Type="IDEMacro" MacroName="LCLWidgetType" Value="qt5"/>
@@ -1826,14 +1936,6 @@
 -dSCRIPTER_EMBEDDED
 -dPS_USESSUPPORT
 -dFB40"/>
-      <OtherDefines Count="6">
-        <Define0 Value="DEBUG"/>
-        <Define1 Value="UseCThreads"/>
-        <Define2 Value="WITH_GTK2_IM"/>
-        <Define3 Value="SCRIPTER_EMBEDDED"/>
-        <Define4 Value="PS_USESSUPPORT"/>
-        <Define5 Value="FB40"/>
-      </OtherDefines>
       <ExecuteBefore>
         <Command Value="./gen_versions_scripts.sh"/>
         <CompileReasons Compile="False" Build="False" Run="False"/>
