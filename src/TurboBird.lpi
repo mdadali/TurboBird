@@ -23,7 +23,7 @@
       <MajorVersionNr Value="1"/>
       <MinorVersionNr Value="2"/>
       <RevisionNr Value="1"/>
-      <BuildNr Value="1811"/>
+      <BuildNr Value="1812"/>
       <StringTable ProductName="Turbobird" ProductVersion="1.2.1.1289"/>
     </VersionInfo>
     <MacroValues Count="1">
@@ -751,7 +751,7 @@
               <CompileReasons Run="False"/>
             </ExecuteBefore>
             <ExecuteAfter>
-              <Command Value="./darwin_release_after.sh $(TargetFile)"/>
+              <Command Value="./choose_target_script.sh $(TargetFile)"/>
               <CompileReasons Run="False"/>
             </ExecuteAfter>
           </Other>
