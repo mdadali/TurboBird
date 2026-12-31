@@ -1,0 +1,58 @@
+# ============================================================================
+# TurboBird - Git Ignore
+# ============================================================================
+
+# --- Build directories ---
+bin/
+lib/
+backup/
+unitoutput/
+
+# --- FPC / Lazarus build artifacts ---
+*.o
+*.ppu
+*.compiled
+*.or
+*.a
+#*.res
+*.rsj
+
+__uPSRuntime.pas
+
+# --- Lazarus IDE / session (personal) ---
+*.lps
+*.lpi.bak
+*.lpr.bak
+*.bak
+*.~*
+
+# --- Log files ---
+*.log
+src/handle_scripts/logs/
+
+# --- Personal data (do not commit!) ---
+data/config/databases.reg
+data/config/servers.reg
+data/config/*.history
+#data/config/theme.ini
+
+# --- Local scripts ---
+git_update.sh
+
+# --- OS specific ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- AI / agent files (not part of the project) ---
+AGENTS.md
+HERMES_HANDOFF.md
+
+# --- Editor / IDE ---
+.vscode/
+.idea/
+*.swp
+*~
+
+# --- .aider ---
+.aider*
