@@ -48,6 +48,9 @@ desktop.ini
 AGENTS.md
 HERMES_HANDOFF.md
 
+# --- Local notes (personal, do not commit!) ---
+todo_bugs.txt
+
 # --- Editor / IDE ---
 .vscode/
 .idea/
