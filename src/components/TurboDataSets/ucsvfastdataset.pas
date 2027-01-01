@@ -201,6 +201,7 @@ type
     function  CellToStr(const ACell: TCSVFastCellRef): string;
     procedure SetBufferSize(AValue: Int64);
     procedure SetInitialCellCapacity(AValue: Integer);
+    procedure SetCreateFieldDefs(AValue: TFieldDefs);
     procedure CheckCancellation;
     procedure FireProgress(AForce: Boolean);
     procedure ResetProgress;
@@ -218,7 +219,7 @@ type
 
   protected
     property CreateFieldDefs: TFieldDefs
-      read FCreateFieldDefs write FCreateFieldDefs;
+      read FCreateFieldDefs write SetCreateFieldDefs;
   public
     constructor Create(ADataSet: TCustomBufDataset; AStream: TStream); override;
     constructor Create(ADataSet: TCustomBufDataset; AStream: TStream;
@@ -461,6 +462,9 @@ begin
   if I >= Len then Exit;
   if P[I] = '-' then begin Neg := True; Inc(I); end
   else if P[I] = '+' then Inc(I);
+  // Whitespace nach dem Vorzeichen zulassen ("- 123" = -123), konsistent zum
+  // führenden Whitespace oben
+  while (I < Len) and (P[I] in [SPACE, TAB]) do Inc(I);
   if I >= Len then Exit;
   V := 0;
   while I < Len do
@@ -494,6 +498,9 @@ begin
   if I >= Len then Exit;
   if P[I] = '-' then begin Neg := True; Inc(I); end
   else if P[I] = '+' then Inc(I);
+  // Whitespace nach dem Vorzeichen zulassen - gleiche Asymmetrie wie in
+  // PCharToInt64Def behoben
+  while (I < Len) and (P[I] in [SPACE, TAB]) do Inc(I);
 
   IntPart := 0;
   while (I < Len) and (P[I] >= '0') and (P[I] <= '9') do
@@ -622,6 +629,10 @@ end;
 destructor TCSVFastPacketReader.Destroy;
 begin
   if FOwnsOptions and (FOptions <> nil) then FreeAndNil(FOptions);
+  // Eigene Kopie der FieldDefs (siehe SetCreateFieldDefs) freigeben.
+  // WICHTIG: niemals die FieldDefs des Datasets sein, sonst Doppel-Free.
+  if (FCreateFieldDefs <> nil) and (FCreateFieldDefs <> DataSet.FieldDefs) then
+    FreeAndNil(FCreateFieldDefs);
   SetLength(FBuffer, 0);
   SetLength(FCells, 0);
   inherited Destroy;
@@ -662,6 +673,8 @@ var
 begin
   Result := '';
   if ACell.Len <= 0 then Exit;
+  // Defensiv: ohne Start-Pointer darf nie Move/^ gelesen werden
+  if ACell.Start = nil then Exit;
 
   // Fall 1: Zelle beginnt UND endet mit QuoteChar
   if (ACell.Len >= 2) and
@@ -1336,6 +1349,25 @@ begin
   FCellCapacity        := AValue;
   if FCellCapacity < 16 then FCellCapacity := 16;
   SetLength(FCells, FCellCapacity);
+end;
+
+{ Wird von TCSVFastDataset.LoadFromCSVStream aufgerufen, wenn vor dem Laden
+  FieldDefs gefüllt wurden. WICHTIG: es wird eine EIGENE KOPIE angelegt —
+  der Reader darf NICHT auf DataSet.FieldDefs zeigen, weil der Ladevorgang
+  (TCustomBufDataset.IntLoadFieldDefsFromFile) FieldDefs.Clear ausführt,
+  bevor LoadFieldDefs läuft. Mit einer Referenz statt einer Kopie wäre die
+  Vorgabe beim Prüfen bereits leer -> "field count (N) does not match 0". }
+procedure TCSVFastPacketReader.SetCreateFieldDefs(AValue: TFieldDefs);
+begin
+  if FCreateFieldDefs = AValue then Exit;
+  if AValue = nil then
+  begin
+    FreeAndNil(FCreateFieldDefs);
+    Exit;
+  end;
+  if FCreateFieldDefs = nil then
+    FCreateFieldDefs := TFieldDefs.Create(AValue.Dataset);
+  FCreateFieldDefs.Assign(AValue);
 end;
 
 { ==================================================================
