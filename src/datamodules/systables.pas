@@ -159,7 +159,22 @@ procedure TdmSysTables.Init(dbIndex: Integer);
 var Conn: TIBDatabase;
     IBDb: TIBDatabase;
     FSQLTransaction: TIBTransaction;
+    LibPath: string;
 begin
+  // Client-Bibliothek prüfen, bevor irgendetwas verbindet. Fehlt sie,
+  // fällt IBX still auf eine bereits geladene Bibliothek zurück und der
+  // Anwender bekommt einen Fehler des falschen Clients.
+  turbocommon.RefreshInheritedConnection(dbIndex);
+
+  if Assigned(RegisteredDatabases[dbIndex].IBDatabase) then
+    LibPath := RegisteredDatabases[dbIndex].IBDatabase.FirebirdLibraryPathName
+  else
+    LibPath := RegisteredDatabases[dbIndex].RegRec.FireBirdClientLibPath;
+
+  if not turbocommon.EnsureClientLibAvailable(LibPath, dbIndex,
+           'Database: ' + RegisteredDatabases[dbIndex].RegRec.DatabaseName) then
+    Exit;
+
   if sqQuery.Active then
     sqQuery.Close;
   Conn := RegisteredDatabases[dbIndex].IBDatabase;
@@ -426,8 +441,21 @@ begin
       end;
     end;
 
-    if WasActive then
-      try stTrans.StartTransaction; except end;
+    // Transaktion wieder aufnehmen, aber einen Fehler dabei NICHT verschlucken:
+    // sonst meldet die Funktion Erfolg, obwohl danach keine Transaktion läuft.
+    if WasActive and not stTrans.InTransaction then
+    begin
+      try
+        stTrans.StartTransaction;
+      except
+        on E: Exception do
+        begin
+          Inc(AFailedCount);
+          if AFirstErrorMessage = '' then
+            AFirstErrorMessage := 'Transaction restart failed: ' + E.Message;
+        end;
+      end;
+    end;
 
     Result := (AFailedCount = 0) and (AProcessedCount > 0);
 
@@ -1441,9 +1469,22 @@ var
   DB: TIBDatabase;
   Trans: TIBTransaction;
   SQL: TIBQuery;
+  LibPath: string;
 begin
   Result := False;
   ErrorMsg := '';
+
+  if Assigned(RegisteredDatabases[dbIndex].IBDatabase) then
+    LibPath := RegisteredDatabases[dbIndex].IBDatabase.FirebirdLibraryPathName
+  else
+    LibPath := RegisteredDatabases[dbIndex].RegRec.FireBirdClientLibPath;
+
+  if not turbocommon.EnsureClientLibAvailable(LibPath, dbIndex,
+           'Database: ' + RegisteredDatabases[dbIndex].RegRec.DatabaseName) then
+  begin
+    ErrorMsg := 'Firebird client library missing: ' + LibPath;
+    Exit;
+  end;
 
   DB := TIBDatabase.Create(nil);
   try

@@ -245,6 +245,10 @@ begin
 
   FServerRec := ServerRec;
 
+  if not EnsureClientLibAvailable(FServerRec.ClientLibraryPath, -1,
+           'Server: ' + FServerRec.ServerName) then
+    Exit;
+
   IBDatabase1.FirebirdLibraryPathName := FServerRec.ClientLibraryPath;
 
   if FServerRec.IsEmbedded then

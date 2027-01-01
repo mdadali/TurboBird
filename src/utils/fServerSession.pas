@@ -393,6 +393,19 @@ end;
    if FConnected then
      Disconnect; // alte Verbindung trennen
 
+   // Client-Bibliothek prüfen, bevor irgendeine Verbindung aufgebaut wird.
+   // Fehlt die Datei, würde IBX still auf eine bereits geladene Bibliothek
+   // zurückfallen und der Anwender bekäme einen Fehler des falschen Clients.
+   if not turbocommon.EnsureClientLibAvailable(FClientLibraryPath, -1,
+            'Server: ' + FServerName) then
+   begin
+     FErrorStr  := 'Firebird client library missing: ' + FClientLibraryPath;
+     FErrorCode := seAttachFailed;
+     FConnected := False;
+     Result     := False;
+     Exit;
+   end;
+
    if FProtocol <> Local then
      Result := ConnectServerIBX
    else

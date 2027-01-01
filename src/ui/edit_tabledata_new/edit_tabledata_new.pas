@@ -168,6 +168,10 @@ begin
     IBDatabaseMain.DatabaseName := FDBRec.IBDatabase.DatabaseName;
     IBDatabaseMain.FirebirdLibraryPathName := FDBRec.IBDatabase.FirebirdLibraryPathName;
 
+    if not EnsureClientLibAvailable(IBDatabaseMain.FirebirdLibraryPathName, FDBIndex,
+             'Database: ' + FDBRec.IBDatabase.DatabaseName) then
+      Exit;
+
     // Verbinden + Transaction starten
     ConnectDBPrepared(IBDatabaseMain, transMain, FDBIndex, FDBRec.IBTransaction.Params);
 

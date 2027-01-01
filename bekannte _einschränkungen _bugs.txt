@@ -1,5 +1,21 @@
 Bekannte Einschränkungen / Bugs
 ------------------------------
+[Firebird 5.0.5 wird nicht unterstützt]
+- Mit Serverversion 5.0.5 wird jede Anweisung abgelehnt:
+  "Token unknown - At line 1, column N", wobei N eine Position
+  hinter dem letzten Zeichen der Anweisung liegt. Es lässt sich
+  keine einzige Abfrage ausführen, auch nicht im Query Window.
+
+  Hintergrund:
+    IBX übergibt Anweisungen als NUL-terminierte Strings und
+    deklariert die Länge als Length + 1. Firebird 5.0.4 und 6.0
+    überlesen das abschließende NUL, 5.0.5 wertet es als Teil der
+    Anweisung. Gemeldet unter:
+    https://github.com/FirebirdSQL/firebird/issues/9575
+
+  Behelf:
+    Bis zur Klärung Firebird 5.0.4 oder 6.0 verwenden.
+
 [Array-Felder können nicht bearbeitet werden]
 - Array-Felder können in TableManage derzeit nicht editiert werden.
   Beim Doppelklick oder Klick auf "Edit" erscheint ein Hinweis.

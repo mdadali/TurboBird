@@ -130,11 +130,33 @@ var
 
 implementation
 
+
 {$R *.lfm}
 
 { TfmComparison }
 
-uses Main, SysTables, Scriptdb;
+uses Main, SysTables;
+
+{ Entfernt die schließende Klammer vor einem "returns" in einer
+  Parameterliste (früher aus scriptdb übernommen). }
+procedure RemoveParamClosing(var AParams: string);
+var
+  i: Integer;
+  R: Integer;
+begin
+  R := Pos('returns', LowerCase(AParams));
+  if R > 0 then
+  begin
+    for i := R downto 1 do
+    begin
+      if AParams[i] = ')' then
+      begin
+        Delete(AParams, i, 1);
+        Break;
+      end;
+    end;
+  end;
+end;
 
 procedure TfmComparison.cbComparedDatabaseChange(Sender: TObject);
 var
@@ -434,7 +456,10 @@ begin
       for i:= 0 to FDBObjectsList[ord(ObjectType)].Count - 1 do
       begin
         ScriptList.Clear;
-        Scriptdb.ScriptTableAsCreate(FDBIndex, FDBObjectsList[ord(ObjectType)].Strings[i], ScriptList);
+        // Tabellen-DDL wird nicht mehr in TurboBird erzeugt (scriptdb entfernt),
+        // sondern im DBAdmin. Hier nur ein Hinweis in der Ausgabe.
+        FQueryWindow.meQuery.Lines.Add('-- CREATE TABLE ' +
+          FDBObjectsList[ord(ObjectType)].Strings[i] + ': DDL is generated in DBAdmin');
 
         FQueryWindow.meQuery.Lines.AddStrings(ScriptList);
         FQueryWindow.meQuery.Lines.Add('');

@@ -778,6 +778,18 @@ function NeedsCommit(Q: TIBQuery): Boolean;
 
 function MakeConnectionString(AServerName, APort, ADBFileName: string): string;
 
+{ Entfernt einen vorhandenen "host/port:"- oder "host:"-Vorsatz (auch die
+  URL-Form inet://host:port/pfad) und liefert nur den reinen Dateipfad.
+  Macht MakeConnectionString idempotent: mehrfaches Anwenden führt NICHT
+  zu "host/port:host/port:pfad". }
+function StripConnectionPrefix(const AConnStr: string): string;
+
+{ Baut die Verbindungszeichenfolge passend zum Protokoll des Servers:
+  nur bei TCP (und der inet-Familie) wird "host/port:" vorangestellt —
+  bei Local/NamedPipe/Embedded bleibt es der reine Pfad. }
+function BuildConnectionString(const ARec: TServerRecord;
+  const ADBPath: string): string;
+
 function IsServerReachable(AserverName: string; out ErrorStr: string): boolean;
 function CreateServerSessionFromRegistry(const AServerName: string): TServerSession;
 
@@ -804,6 +816,47 @@ function ConnectToDBAs(dbIndex: Integer; ForceConnectDialog: boolean=false): Boo
 
 function LoadClientLibIBX(ALib: string): boolean;
 function SetInitialClientLib: boolean;
+
+{ Prüft, ob die für eine Registrierung eingetragene Firebird-Client-Bibliothek
+  noch existiert. Liefert False, wenn sie fehlt — der Aufrufer darf dann nicht
+  verbinden, sonst fällt IBX still auf eine bereits geladene Bibliothek zurück
+  und der Fehler kommt als irreführende Servermeldung.
+  Die Meldung erscheint höchstens einmal je dbIndex (eigener Dialog). }
+function EnsureClientLibAvailable(const ALibPath: string; ADbIndex: Integer;
+  const AContext: string = ''): Boolean;
+
+{ Hebt die "schon gemeldet"-Sperre für eine Registrierung wieder auf —
+  z. B. nachdem der Nutzer in der Server-Registry eine neue Bibliothek gewählt hat. }
+procedure ResetClientLibWarning(ADbIndex: Integer);
+
+{ Liefert die effektiv gültigen Verbindungsdaten einer registrierten
+  Datenbank. Host und Port stammen LIVE aus der Server-Registry, die
+  Client-Bibliothek ebenfalls — es sei denn, die DB trägt bewusst eine
+  eigene ein (OverwriteLoadedClientLib). Damit veralten geerbte Werte
+  nicht, wenn am Server nachträglich Port oder Bibliothek geändert wird. }
+function ResolveEffectiveConnection(ADbIndex: Integer;
+  out AHostName, APort, AClientLib: string): Boolean;
+
+{ Zieht die geerbte Client-Bibliothek einer Registrierung frisch aus der
+  Server-Registry in das IBDatabase-Objekt (und in den Speicherrecord).
+  Vor jedem Verbindungsaufbau aufrufen. }
+procedure RefreshInheritedConnection(ADbIndex: Integer);
+
+{ Wird nach dem Speichern eines Server-Records aufgerufen. Hat sich etwas
+  geändert, das Datenbanken von diesem Server erben (Host, Port,
+  Client-Bibliothek), fragt die Funktion den Anwender, ob alle davon
+  abhängigen Registrierungen mitgezogen werden sollen, und schreibt sie.
+  Liefert die Anzahl der angepassten Datenbanken (0 = nichts getan). }
+function ApplyServerChangeToDatabases(const AOldRec, ANewRec: TServerRecord): Integer;
+
+{ Anzeige-Callback für die Meldung „Client-Bibliothek fehlt".
+  Wird von der App auf MsgError (umessagedlg) gesetzt. Bewusst als Variable:
+  ein "uses umessagedlg" würde in dieser Unit die LCL-Bezeichner mbOK/mbYes
+  überdecken und alle MessageDlg-Aufrufe unbrauchbar machen. }
+type
+  TClientLibMsgProc = procedure(const AMessage: string);
+var
+  OnClientLibMissing: TClientLibMsgProc = nil;
 
 function TestEmbeddedConnection(AServerRec: TServerRecord; out AFBVersionMajor: word;
                                                            out AFBVersionMinor: word;
@@ -4233,17 +4286,83 @@ begin
   end;
 end;
 
+function StripConnectionPrefix(const AConnStr: string): string;
+
+  function StripOnce(const s: string): string;
+  var
+    p, q: Integer;
+  begin
+    Result := Trim(s);
+    if Result = '' then Exit;
+
+    // URL-Form: inet://host[:port]/pfad
+    p := Pos('://', Result);
+    if p > 0 then
+    begin
+      q := Pos('/', Copy(Result, p + 3, MaxInt));
+      if q > 0 then
+        Result := Copy(Result, p + 2 + q, MaxInt);
+      Exit;
+    end;
+
+    // Reiner Pfad? (Unix "/..." oder Windows "C:\...")
+    if (Result[1] = '/') or ((Length(Result) >= 2) and (Result[2] = ':')) then
+      Exit;
+
+    // "host/port:pfad" oder "host:pfad"
+    p := Pos(':', Result);
+    if p = 0 then Exit;
+
+    Result := Trim(Copy(Result, p + 1, MaxInt));
+  end;
+
+var
+  Prev: string;
+  Guard: Integer;
+begin
+  Result := Trim(AConnStr);
+  Guard := 0;
+  // Mehrfach verschachtelte Vorsätze ("h/p:h/p:pfad") in einem Aufruf lösen
+  repeat
+    Prev := Result;
+    Result := StripOnce(Result);
+    Inc(Guard);
+  until (Result = Prev) or (Guard > 8);
+end;
+
+function BuildConnectionString(const ARec: TServerRecord;
+  const ADBPath: string): string;
+var
+  Proto: string;
+begin
+  Proto := IBXProtocolToString(ARec.Protocol);
+
+  // Nur Netzwerkverbindungen bekommen "host/port:" — alles andere
+  // (Local, Embedded, NamedPipe, ...) ist ein reiner Dateipfad.
+  if ARec.IsEmbedded or
+     not ((SameText(Proto, 'TCP')) or (SameText(Proto, 'inet')) or
+          (SameText(Proto, 'inet4')) or (SameText(Proto, 'inet6'))) then
+    Result := StripConnectionPrefix(ADBPath)
+  else
+    Result := MakeConnectionString(ARec.ServerName, ARec.Port, ADBPath);
+end;
+
 function MakeConnectionString(AServerName, APort, ADBFileName: string): string;
+var
+  DBPath: string;
 begin
   // Falls kein Port angegeben ist, nimm Standardport 3050
   if Trim(APort) = '' then
     APort := '3050';
 
+  // Vorhandenen Vorsatz entfernen → mehrfaches Anwenden bleibt sauber
+  DBPath := StripConnectionPrefix(ADBFileName);
+
   // Wenn Servername leer → lokale Verbindung
   if Trim(AServerName) = '' then
-    Result := ADBFileName
+    Result := DBPath
   else
-    Result := AServerName + '/' + APort + ':' + ADBFileName;
+    Result := AServerName + '/' + APort + ':' + DBPath;
 end;
 
 function IsServerReachable(AServerName: string; out ErrorStr: string): Boolean;
@@ -4774,6 +4893,10 @@ var tmpDB: TIBDatabase;
     dbFile: string;
 begin
   result := false;
+
+  if not EnsureClientLibAvailable(AServerRec.ClientLibraryPath, -1,
+           'Server: ' + AServerRec.ServerName) then
+    Exit;
 
   dbFile := ExpandFileName(ExtractFilePath(Application.ExeName) +
             TmpDir + DirectorySeparator + 'embedded_test.fdb');
@@ -7656,6 +7779,228 @@ begin
     finally
       frmSetFBClient.Free;
     end;
+end;
+
+{ ============================================================
+  Client-Bibliothek einer Registrierung prüfen
+
+  Hintergrund: IBX lädt die in FirebirdLibraryPathName eingetragene
+  Bibliothek erst beim Verbinden. Existiert die Datei nicht (typisch
+  nach einer Firebird-Neuinstallation), meldet IBX nichts, sondern
+  benutzt stillschweigend die bereits geladene Bibliothek. Der Anwender
+  bekommt dann einen Fehler des FALSCHEN Clients — „connection rejected
+  by remote interface", ODS-Meldung usw. — und sucht an der falschen
+  Stelle.
+
+  Deshalb wird vor jedem Verbindungsaufbau geprüft. Fehlt die Datei,
+  gibt es eine klare Meldung und der Aufrufer verbindet nicht.
+  ============================================================ }
+
+var
+  ClientLibWarned: array of Boolean;
+
+procedure ResetClientLibWarning(ADbIndex: Integer);
+begin
+  if (ADbIndex >= 0) and (ADbIndex <= High(ClientLibWarned)) then
+    ClientLibWarned[ADbIndex] := False;
+end;
+
+function EnsureClientLibAvailable(const ALibPath: string; ADbIndex: Integer;
+  const AContext: string): Boolean;
+var
+  Msg: string;
+begin
+  Result := (ALibPath <> '') and FileExists(ALibPath);
+
+  if Result then
+  begin
+    ResetClientLibWarning(ADbIndex);
+    Exit;
+  end;
+
+  // Höchstens einmal je Registrierung melden — sonst Dialog-Sperrfeuer,
+  // weil dieser Pfad bei jedem Metadaten-Zugriff durchlaufen wird.
+  if ADbIndex >= 0 then
+  begin
+    if ADbIndex > High(ClientLibWarned) then
+      SetLength(ClientLibWarned, ADbIndex + 1);
+    if ClientLibWarned[ADbIndex] then
+      Exit;
+    ClientLibWarned[ADbIndex] := True;
+  end;
+
+  if ALibPath = '' then
+    Msg := 'No Firebird client library is registered for this entry.' +
+           LineEnding + LineEnding +
+           'TurboBird will not connect. Please open the server registry ' +
+           '(File > Server Registry) or the database registry and select a client library.'
+  else
+    Msg := 'The Firebird client library of this registration no longer exists:' +
+           LineEnding + LineEnding + ALibPath + LineEnding + LineEnding +
+           'TurboBird will not connect. Please open the server registry ' +
+           '(File > Server Registry) or the database registry and select an existing client library.';
+
+  if AContext <> '' then
+    Msg := Msg + LineEnding + LineEnding + 'Registration: ' + AContext;
+
+  if Assigned(OnClientLibMissing) then
+    OnClientLibMissing(Msg)
+  else
+    MessageDlg(Msg, mtError, [mbOK], 0);
+end;
+
+function ResolveEffectiveConnection(ADbIndex: Integer;
+  out AHostName, APort, AClientLib: string): Boolean;
+var
+  Rec: TRegisteredDatabase;
+  SR: TServerRecord;
+begin
+  Result := False;
+  AHostName  := '';
+  APort      := '';
+  AClientLib := '';
+
+  if (ADbIndex < 0) or (ADbIndex > High(RegisteredDatabases)) then
+    Exit;
+
+  Rec := RegisteredDatabases[ADbIndex].RegRec;
+
+  // Server-Record zuerst über den Alias, sonst über den echten Namen
+  SR := GetServerRecordFromFileByAlias(Rec.ServerName);
+  if Trim(SR.ServerName) = '' then
+    SR := GetServerRecordFromFileByName(Rec.ServerName);
+
+  AHostName := Trim(SR.ServerName);
+  APort     := Trim(SR.Port);
+
+  if Rec.OverwriteLoadedClientLib then
+    AClientLib := Trim(Rec.FireBirdClientLibPath)
+  else
+    AClientLib := Trim(SR.ClientLibraryPath);
+
+  Result := (AHostName <> '') or (AClientLib <> '');
+end;
+
+procedure RefreshInheritedConnection(ADbIndex: Integer);
+var
+  Host, Port, Lib: string;
+begin
+  if (ADbIndex < 0) or (ADbIndex > High(RegisteredDatabases)) then
+    Exit;
+
+  // DB trägt eine eigene Bibliothek ein → nichts überschreiben
+  if RegisteredDatabases[ADbIndex].RegRec.OverwriteLoadedClientLib then
+    Exit;
+
+  if not ResolveEffectiveConnection(ADbIndex, Host, Port, Lib) then
+    Exit;
+
+  if Lib = '' then
+    Exit;
+
+  RegisteredDatabases[ADbIndex].RegRec.FireBirdClientLibPath := Lib;
+
+  if Assigned(RegisteredDatabases[ADbIndex].IBDatabase) then
+    RegisteredDatabases[ADbIndex].IBDatabase.FirebirdLibraryPathName := Lib;
+end;
+
+function ApplyServerChangeToDatabases(const AOldRec, ANewRec: TServerRecord): Integer;
+var
+  i, N: Integer;
+  HostChanged, PortChanged, LibChanged: Boolean;
+  Msg, Detail, OldPortMark, NewConn: string;
+  idxs: array of Integer;
+
+  function RecBelongsToServer(const AServerName: string): Boolean;
+  begin
+    Result := SameText(Trim(AServerName), Trim(AOldRec.ServerAlias)) or
+              SameText(Trim(AServerName), Trim(ANewRec.ServerAlias)) or
+              SameText(Trim(AServerName), Trim(AOldRec.ServerName)) or
+              SameText(Trim(AServerName), Trim(ANewRec.ServerName));
+  end;
+
+begin
+  Result := 0;
+
+  HostChanged := not SameText(Trim(AOldRec.ServerName), Trim(ANewRec.ServerName));
+  PortChanged := not SameText(Trim(AOldRec.Port),       Trim(ANewRec.Port));
+  LibChanged  := not SameText(Trim(AOldRec.ClientLibraryPath), Trim(ANewRec.ClientLibraryPath));
+
+  if not (HostChanged or PortChanged or LibChanged) then
+    Exit;
+
+  SetLength(idxs, 0);
+
+  for i := 0 to High(RegisteredDatabases) do
+  begin
+    if not RecBelongsToServer(RegisteredDatabases[i].RegRec.ServerName) then
+      Continue;
+
+    // Geerbte Bibliothek ändert sich nur, wenn die DB keine eigene einträgt
+    if LibChanged and (not RegisteredDatabases[i].RegRec.OverwriteLoadedClientLib) and
+       (Trim(ANewRec.ClientLibraryPath) <> '') then
+    begin
+      SetLength(idxs, Length(idxs) + 1);
+      idxs[High(idxs)] := i;
+      Continue;
+    end;
+
+    // Host/Port: nur Zeichenfolgen anfassen, die noch den ALTEN Wert tragen.
+    // Wer bewusst einen anderen Port eingetragen hat, bleibt unberührt.
+    if (HostChanged or PortChanged) and (not ANewRec.IsEmbedded) then
+    begin
+      OldPortMark := '/' + Trim(AOldRec.Port) + ':';
+      if (Trim(AOldRec.Port) = '') or
+         (Pos(OldPortMark, RegisteredDatabases[i].RegRec.DatabaseName) > 0) or
+         (SameText(Trim(AOldRec.ServerAlias), Trim(RegisteredDatabases[i].RegRec.ServerName)) and
+          (Trim(ANewRec.ServerName) <> '') and (Trim(ANewRec.Port) <> '')) then
+      begin
+        SetLength(idxs, Length(idxs) + 1);
+        idxs[High(idxs)] := i;
+      end;
+    end;
+  end;
+
+  N := Length(idxs);
+  if N = 0 then
+    Exit;
+
+  Detail := '';
+  if PortChanged then
+    Detail := Detail + '  Port: ' + Trim(AOldRec.Port) + ' -> ' + Trim(ANewRec.Port) + sLineBreak;
+  if HostChanged then
+    Detail := Detail + '  Host: ' + Trim(AOldRec.ServerName) + ' -> ' + Trim(ANewRec.ServerName) + sLineBreak;
+  if LibChanged then
+    Detail := Detail + '  Client library changed' + sLineBreak;
+
+  Msg := 'Server "' + Trim(ANewRec.ServerAlias) + '" was changed:' + sLineBreak +
+         sLineBreak + Detail + sLineBreak +
+         IntToStr(N) + ' registered database(s) are linked to this server.' + sLineBreak +
+         'Update their connection strings and inherited client libraries?';
+
+  if MessageDlg(Msg, mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+    Exit;
+
+  for i := 0 to High(idxs) do
+  begin
+    if LibChanged and (not RegisteredDatabases[idxs[i]].RegRec.OverwriteLoadedClientLib) and
+       (Trim(ANewRec.ClientLibraryPath) <> '') then
+    begin
+      RegisteredDatabases[idxs[i]].RegRec.FireBirdClientLibPath := Trim(ANewRec.ClientLibraryPath);
+      if Assigned(RegisteredDatabases[idxs[i]].IBDatabase) then
+        RegisteredDatabases[idxs[i]].IBDatabase.FirebirdLibraryPathName := Trim(ANewRec.ClientLibraryPath);
+    end;
+
+    if HostChanged or PortChanged then
+    begin
+      NewConn := BuildConnectionString(ANewRec, RegisteredDatabases[idxs[i]].RegRec.DatabaseName);
+      if Trim(NewConn) <> '' then
+        RegisteredDatabases[idxs[i]].RegRec.DatabaseName := NewConn;
+    end;
+  end;
+
+  SaveDBRegistrationsToFile;
+  Result := N;
 end;
 
 function LoadClientLibIBX(ALib: string): boolean;

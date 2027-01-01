@@ -1,5 +1,21 @@
 Known Limitations / Bugs
 ------------------------------
+[Firebird 5.0.5 is not supported]
+  With server version 5.0.5 every statement is rejected with
+  "Token unknown - At line 1, column N", where N is one position
+  past the last character of the statement. Not a single query
+  can be executed, not even in the Query Window.
+
+  Background:
+    IBX submits statements as NUL-terminated strings and declares
+    their length as Length + 1. Firebird 5.0.4 and 6.0 ignore the
+    terminating NUL, 5.0.5 treats it as part of the statement.
+    Reported upstream:
+    https://github.com/FirebirdSQL/firebird/issues/9575
+
+  Workaround:
+    Use Firebird 5.0.4 or 6.0 until the question is clarified.
+
 [Array Fields Cannot Be Edited]
   Array fields cannot currently be edited in TableManage.
   A hint appears on double-click or when clicking "Edit".

@@ -495,6 +495,10 @@ begin
     DBDataModule.IBDatabase1.FirebirdLibraryPathName := ServerRec.ClientLibraryPath;
   end;
 
+  if not EnsureClientLibAvailable(DBDataModule.IBDatabase1.FirebirdLibraryPathName,
+           dbIndex, 'Database: ' + DBRec.DatabaseName) then
+    Exit;
+
   DBDataModule.IBDatabase1.Params.Clear;
   DBDataModule.IBDatabase1.DatabaseName := DBRec.DatabaseName;
   DBDataModule.IBDatabase1.Params.Add('user_name=' + DBRec.UserName);

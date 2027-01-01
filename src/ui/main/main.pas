@@ -616,7 +616,7 @@ implementation
 
 uses CreateDb, ViewView, ViewTrigger, ViewSProc, ViewGen, NewGen,
      EnterPass, create_table_trigger, UDFInfo, ViewDomain,
-     NewDomain, SysTables, Scriptdb, UserPermissions,  CreateUser, ChangePass,
+     NewDomain, SysTables, UserPermissions,  CreateUser, ChangePass,
      PermissionManage, NewEditField, dbInfo, Comparison;
      // About,
 
@@ -680,9 +680,17 @@ begin
   end;
 end;
 
+procedure ClientLibMissingMessage(const AMessage: string);
+begin
+  MsgError(AMessage);
+end;
+
 procedure TfmMain.FormCreate(Sender: TObject);
 var IndexFile: string;
 begin
+  // Meldung „Client-Bibliothek fehlt" über den eigenen Dialog zeigen.
+  turbocommon.OnClientLibMissing := @ClientLibMissingMessage;
+
   IndexFile := ExtractFilePath(Application.ExeName) + PathDelim + 'data'  + PathDelim +  'help' + PathDelim + Language + PathDelim + 'index.html';
 
 
@@ -2320,24 +2328,9 @@ begin
 end;
 
 procedure TfmMain.lmCopyUserPermissionClick(Sender: TObject);
-var
-  List: TStringList;
-  dbIndex: Integer;
-  UserName: string;
-  NewUser: string;
 begin
-  if InputQuery('Permission', 'Please type a User/Role name to copy perissions to', NewUser) then
-  begin
-    UserName:= tvMain.Selected.Text;
-    dbIndex:= TPNodeInfos(tvMain.Selected.Parent.Parent.Data)^.dbIndex;
-    List:= TStringList.Create;
-    try
-      Scriptdb.ScriptUserAllPermissions(dbIndex, UserName, List, NewUser);
-      ShowCompleteQueryWindow(dbIndex, 'Script permissions#' + IntToStr(dbIndex) + ':' + UserName, List.Text);
-    finally
-      List.Free;
-    end;
-  end;
+  MsgError('Copying permissions is no longer available.' + LineEnding +
+           'Permissions are handled in DBAdmin.');
 end;
 
 { ============================================================
@@ -5935,114 +5928,9 @@ end;
 
 (***********  Script Database  ************)
 procedure TfmMain.lmScriptDatabaseClick(Sender: TObject);
-var
-  QueryWindow: TfmQueryWindow;
-  List: TStringList;
-  dbIndex: Integer;
 begin
-  dbIndex:= TPNodeInfos(tvMain.Selected.Data)^.dbIndex;
-  QueryWindow:= ShowQueryWindow(dbIndex, 'scriptDatabase#:' + IntToStr(dbIndex) + tvMain.Selected.Text);
-
-  Screen.Cursor:= crSQLWait;
-  List:= TStringList.Create;
-  try //...finally for resource release
-    try //...except for error reporting
-      Application.ProcessMessages;
-      with QueryWindow.meQuery do
-      begin
-        ClearAll;
-        Lines.Add('-- ' + tvMain.Selected.Text + ' database script. Generated on: ' + DateTimeToStr(Now) );
-
-        Lines.Add('');
-        Lines.Add('--     Roles');
-        Lines.Add('');
-        ScriptAllRoles(dbIndex, List);
-        Lines.AddStrings(List);
-
-        Lines.Add('');
-        Lines.Add('--     Exceptions');
-        Lines.Add('');
-        ScriptAllExceptions(dbIndex, List);
-        Lines.AddStrings(List);
-
-        Lines.Add('');
-        Lines.Add('--     Functions (UDF)');
-        Lines.Add('');
-        ScriptAllFunctions(dbIndex, List);
-        Lines.AddStrings(List);
-
-        Lines.Add('');
-        Lines.Add('--     Domains');
-        Lines.Add('');
-        ScriptAllDomains(dbIndex, List);
-        Lines.AddStrings(List);
-
-        Lines.Add('');
-        Lines.Add('--      Sequences');
-        Lines.Add('');
-        ScriptAllGenerators(dbIndex, List);
-        Lines.AddStrings(List);
-
-        Lines.Add('');
-        Lines.Add('--      Tables');
-        ScriptAllTables(dbIndex, List);
-        Lines.AddStrings(List);
-
-        Lines.Add('');
-        Lines.Add('--      Stored Procedures');
-        Lines.Add('');
-        ScriptAllProcedureTemplates(dbIndex, List);
-        Lines.AddStrings(List);
-
-        Lines.Add('');
-        Lines.Add('/*      Views  */');
-        Lines.Add('');
-        ScriptAllViews(dbIndex, List);
-        Lines.AddStrings(List);
-
-        Lines.Add('');
-        Lines.Add('--      Triggers');
-        Lines.Add('');
-        ScriptAllTriggers(dbIndex, List);
-        Lines.AddStrings(List);
-
-        Lines.Add('');
-        Lines.Add('--      Secondary Indices');
-        Lines.Add('');
-        ScriptAllSecIndices(dbIndex, List);
-        Lines.AddStrings(List);
-
-        Lines.Add('');
-        Lines.Add('--      Constraints');
-        Lines.Add('');
-        ScriptAllConstraints(dbIndex, List);
-        Lines.AddStrings(List);
-
-        Lines.Add('');
-        Lines.Add('--      Check constraints');
-        Lines.Add('');
-        ScriptAllCheckConstraints(dbIndex, List);
-        Lines.AddStrings(List);
-
-        Lines.Add('');
-        Lines.Add('--      Permissions');
-        Lines.Add('');
-        ScriptAllPermissions(dbIndex, List);
-        Lines.AddStrings(List);
-        Lines.Add('');
-      end;
-      QueryWindow.Show;
-    except
-      on E: Exception do
-      begin
-        Screen.Cursor:= crDefault;
-        ShowMessage(E.Message);
-      end;
-    end;
-  finally
-    Screen.Cursor:= crDefault;
-    List.Free;
-  end;
+  MsgError('The database script generator has been removed.' + LineEnding +
+           'The schema is generated in DBAdmin.');
 end;
 
 (**************  Script Exception  ****************)
@@ -9070,6 +8958,25 @@ begin
   fmReg.edtFBClient.Text := Rec.FireBirdClientLibPath;
   fmReg.edtPort.Text := Rec.Port;
 
+  // Geerbte Server-Daten LIVE nachziehen: Port und Client-Bibliothek stehen
+  // in der Server-Registry und können sich dort seit der Registrierung
+  // geändert haben. Eigene DB-Bibliothek (Overwrite) bleibt unangetastet.
+  ServerRec := GetServerRecordFromFileByAlias(DisplayAlias);
+  if Trim(ServerRec.ServerName) <> '' then
+  begin
+    if Trim(ServerRec.Port) <> '' then
+      fmReg.edtPort.Text := ServerRec.Port;
+    if (not Rec.OverwriteLoadedClientLib) and
+       (Trim(ServerRec.ClientLibraryPath) <> '') then
+      fmReg.edtFBClient.Text := ServerRec.ClientLibraryPath;
+
+    // Auch die Verbindungszeichenfolge auf den aktuellen Server-Port ziehen —
+    // sonst zeigt sie weiterhin den Stand von der Registrierung, während das
+    // Port-Feld daneben schon den neuen Wert hat.
+    fmReg.edDatabaseName.Text := BuildConnectionString(ServerRec,
+      fmReg.edDatabaseName.Text);
+  end;
+
   fmReg.chkboxOverwriteServerClientLib.Checked := Rec.OverwriteLoadedClientLib;
   fmReg.chkBoxConnectDBOnStart.Checked := Rec.ConnectOnApplicationStart;
 
@@ -9928,6 +9835,17 @@ begin
         Exit;
       end;
 
+      // Client-Bibliothek prüfen, bevor irgendetwas verbindet:
+      // fehlt sie, fällt IBX still auf die geladene zurück und der Fehler
+      // kommt als irreführende Servermeldung zurück.
+      if not EnsureClientLibAvailable(
+               GetServerRecordFromFileByAlias(DisplayAlias).ClientLibraryPath,
+               -1, 'Server: ' + DisplayAlias) then
+      begin
+        AllowExpansion := False;
+        Exit;
+      end;
+
       // IsServerReachable nutzt intern ByAlias-Lookup —
       // dadurch wird der richtige Record gefunden.
       if not IsServerReachable(DisplayAlias, ServerErrStr) then
@@ -9976,6 +9894,21 @@ begin
     if Node.Level = 1 then
     begin
       Rec := RegisteredDatabases[NodeInfo^.dbIndex].RegRec;
+
+      // Geerbte Client-Bibliothek frisch aus der Server-Registry holen,
+      // damit nach einer Änderung am Server nicht der alte Pfad benutzt wird.
+      RefreshInheritedConnection(NodeInfo^.dbIndex);
+
+      // Client-Bibliothek dieser Datenbank prüfen (DB-Pfad kann den
+      // Server-Pfad überschreiben). Fehlt sie, gar nicht erst verbinden.
+      if not EnsureClientLibAvailable(
+               RegisteredDatabases[NodeInfo^.dbIndex].IBDatabase.FirebirdLibraryPathName,
+               NodeInfo^.dbIndex,
+               'Database: ' + Rec.DatabaseName) then
+      begin
+        AllowExpansion := False;
+        Exit;
+      end;
 
       if not RegisteredDatabases[NodeInfo^.dbIndex].IBDatabase.Connected then
       begin

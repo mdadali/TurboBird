@@ -22,7 +22,7 @@ uses
   runtimetypeinfocontrols, main, CreateDb, Reg, QueryWindow, ViewView,
   ViewTrigger, ViewSProc, ViewGen, NewGen, EnterPass, create_table_trigger,
   UDFInfo, ViewDomain, NewDomain, SysTables, newForeignKey, NewEditField, Calen,
-  Scriptdb, UserPermissions, TableManage, CreateUser, ChangePass,
+  UserPermissions, TableManage, CreateUser, ChangePass,
   PermissionManage, SQLHistory, dynlibs, dbInfo, sysutils, Comparison,
   topologicalsort, turbocommon, csvdocument, fServerSession, uthemeselector,
   lazdbexport, sdflaz, udb_firebird_struct_helper, udb_udf_Fetcher,

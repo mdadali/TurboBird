@@ -764,10 +764,17 @@ var
   MigratedCount: Integer;
   WasNewServer: Boolean;
   NeedAutoTest: Boolean;
+  OldRec: TServerRecord;
+  HadOldRec: Boolean;
 begin
   OldAlias       := Trim(FServerSession.ServerAlias);
   RealServerName := Trim(FServerSession.ServerName);
   WasNewServer   := FIsNewServer;
+
+  // Alten Stand merken, um später zu erkennen, was sich geändert hat
+  HadOldRec := (OldAlias <> '') and (not WasNewServer);
+  if HadOldRec then
+    OldRec := GetServerRecordFromFileByAlias(OldAlias);
 
   NewAlias := Trim(cbServerAlias.Text);
   if NewAlias = '' then
@@ -910,6 +917,11 @@ begin
     SaveServerDataToFile(Rec, OldAlias);
     Application.ProcessMessages;
   end;
+
+  // Wenn sich etwas geändert hat, das Datenbanken von diesem Server erben
+  // (Host, Port, Client-Bibliothek): fragen, ob sie mitgezogen werden sollen.
+  if HadOldRec then
+    ApplyServerChangeToDatabases(OldRec, Rec);
 
   FillServerCombobox;
   if cbServerAlias.Items.Count > 0 then

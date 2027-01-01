@@ -23,7 +23,7 @@
       <MajorVersionNr Value="1"/>
       <MinorVersionNr Value="2"/>
       <RevisionNr Value="1"/>
-      <BuildNr Value="1812"/>
+      <BuildNr Value="1818"/>
       <StringTable ProductName="Turbobird" ProductVersion="1.2.1.1289"/>
     </VersionInfo>
     <MacroValues Count="1">
@@ -1350,9 +1350,8 @@
         <UnitName Value="Comparison"/>
       </Unit49>
       <Unit50>
-        <Filename Value="utils/scriptdb.pas"/>
+        <Filename Value=""/>
         <IsPartOfProject Value="True"/>
-        <UnitName Value="Scriptdb"/>
       </Unit50>
       <Unit51>
         <Filename Value="utils/csvdocument.pas"/>
@@ -1941,8 +1940,10 @@
         <CompileReasons Compile="False" Build="False" Run="False"/>
       </ExecuteBefore>
       <ExecuteAfter>
+        <Command Value="./choose_target_script.sh $(TargetFile)"/>
         <CompileReasons Compile="False" Build="False" Run="False"/>
       </ExecuteAfter>
     </Other>
+    <CompileReasons Run="False"/>
   </CompilerOptions>
 </CONFIG>
